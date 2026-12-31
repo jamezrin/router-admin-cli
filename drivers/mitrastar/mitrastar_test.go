@@ -170,6 +170,7 @@ type fakeRouter struct {
 	nat      *fakeNAT
 	triggers *fakeTriggers
 	forms    *fakeForms
+	security *fakeSecurity
 }
 
 const password = "s3cret"
@@ -185,6 +186,7 @@ func newFakeRouter(t testing.TB) *fakeRouter {
 		triggers: newFakeTriggers(),
 		nat:      newFakeNAT(),
 		forms:    newFakeForms(t),
+		security: newFakeSecurity(t),
 	}
 }
 
@@ -221,6 +223,8 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.triggers.serve(f.t, w, r)
 	case f.forms.serves(r.URL.Path):
 		f.forms.serve(w, r)
+	case f.security.serves(r.URL.Path):
+		f.security.serve(w, r)
 	default:
 		f.replace.WriteString(w, fixture(f.t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
 	}
@@ -267,6 +271,7 @@ var suite = drivertest.Suite{
 				f.triggers.ignore = true
 				f.nat.ignore = true
 				f.forms.ignore = true
+				f.security.ignore = true
 			},
 		}
 	},

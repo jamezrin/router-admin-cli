@@ -27,7 +27,7 @@ var portKind = kind[router.PortForward]{
 
 func (a *app) portsCmd() *cobra.Command {
 	cmd := listCmd(a, "ports", "List and change port forwarding rules", portKind.pick, forwardTable)
-	cmd.AddCommand(a.portAddCmd(), a.portEditCmd(), removeCmd(a, portKind, "name or id"), a.triggersCmd())
+	cmd.AddCommand(a.portAddCmd(), a.portEditCmd(), a.portsIPv6Cmd(), a.triggersCmd(), removeCmd(a, portKind, "name or id"))
 	cmd.AddCommand(toggleCmds(a, portKind, "name or id", func(r *router.PortForward, on bool) { r.Enabled = on })...)
 	return cmd
 }

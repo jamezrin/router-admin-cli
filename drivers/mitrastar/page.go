@@ -96,12 +96,15 @@ func (p *page) checked(id string) bool {
 }
 
 // radio reads a pair of buttons whose ids end in _Enable and _Disable.
-func (p *page) radio(id string) bool {
-	on := p.checked(id + "_Enable")
-	if on == p.checked(id+"_Disable") {
-		p.fail("%s is neither on nor off", id)
+func (p *page) radio(id string) bool { return p.radioPair(id+"_Enable", id+"_Disable") }
+
+// radioPair reads a pair of radio buttons, of which exactly one is checked.
+func (p *page) radioPair(on, off string) bool {
+	v := p.checked(on)
+	if v == p.checked(off) {
+		p.fail("%s and %s are the same", on, off)
 	}
-	return on
+	return v
 }
 
 func (p *page) int(id string) int64 {

@@ -1,0 +1,35 @@
+<script>
+var inf = 
+new Array('br0',
+		  'ppp0',
+		  'br0', 
+		  'ppp0',
+		  '')
+var dir = 
+new Array('In',
+		  'In',
+		  'In',
+		  'In',
+		  '');
+var rulenum = 
+new Array('0',
+		  '10',
+		  '0',
+		  '0',
+		  '');
+var ipver = 
+new Array('IPv4',
+		  'IPv4',
+		  'IPv6',
+		  'IPv6',
+		  '');
+	var conReqPort='7547';
+	var max_sizeof_firewall_entry = 40;
+	parsePortMapping = '';
+	parsePortMappingTable = parsePortMapping.split("&");
+</script>
+<select id='select_interfaceN' name='select_interfaceN'>
+<option value="ALL">ALL</option>
+<option selected="selected" value="ppp0"> ppp0 </option>
+<option  value="br0"> br0 </option>
+</select>
