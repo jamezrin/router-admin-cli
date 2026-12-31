@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jamezrin/router-admin-cli/router"
+	"github.com/jamezrin/router-admin-cli/router/drivertest"
 )
 
 func ports(from, to uint16) router.PortRange { return router.PortRange{From: from, To: to} }
@@ -101,13 +102,9 @@ func (f *fakeRules) serve(w http.ResponseWriter, r *http.Request) {
 
 func openEditor(t *testing.T, f *fakeRules) router.Editor[router.PortForward] {
 	t.Helper()
-	s := newFakeRouter(t, "s3cret")
+	s := newFakeRouter(t)
 	s.rules = f
-	r, err := Driver{}.Open(t.Context(), s.URL, router.Credentials{Password: "s3cret"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ed, err := router.Editable(r.NAT.Forwards)
+	ed, err := router.Editable(open(t, s).NAT.Forwards)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,28 +113,27 @@ func openEditor(t *testing.T, f *fakeRules) router.Editor[router.PortForward] {
 
 type edit = router.Edit[router.PortForward]
 
+var (
+	renamed      = with(web, func(r *router.PortForward) { r.Name = "https"; r.Enabled = false })
+	forwardEdits = map[string]edit{
+		"add":     {After: &extra},
+		"replace": {Before: &web, After: renamed},
+		"remove":  {Before: &web},
+	}
+)
+
 func TestSaveForwards(t *testing.T) {
-	added := extra
-	added.ID = "2"
-	renamed := *with(web, func(r *router.PortForward) { r.Name = "https"; r.Enabled = false })
-	for name, tc := range map[string]struct {
-		edit edit
-		want []router.PortForward
-	}{
-		"add":     {edit{After: &extra}, []router.PortForward{web, game, added}},
-		"replace": {edit{Before: &web, After: &renamed}, []router.PortForward{renamed, game}},
-		"remove":  {edit{Before: &web}, []router.PortForward{game}},
+	for name, want := range map[string][]router.PortForward{
+		"add":     {web, game, *with(extra, func(r *router.PortForward) { r.ID = "2" })},
+		"replace": {*renamed, game},
+		"remove":  {game},
 	} {
 		t.Run(name, func(t *testing.T) {
-			f := newFakeRules()
-			ed := openEditor(t, f)
-			if err := router.Save(t.Context(), ed, tc.edit); err != nil {
+			ed := openEditor(t, newFakeRules())
+			if err := router.Save(t.Context(), ed, forwardEdits[name]); err != nil {
 				t.Fatal(err)
 			}
-			equal(t, list(t, ed), tc.want)
-			if len(f.forms) != 1 {
-				t.Errorf("wrote %d times, want 1", len(f.forms))
-			}
+			equal(t, list(t, ed), want)
 		})
 	}
 }
@@ -152,42 +148,30 @@ func TestAddReusesFreedSlot(t *testing.T) {
 	equal(t, list(t, ed)[0], *with(extra, func(r *router.PortForward) { r.ID = "0" }))
 }
 
-func TestRefusedEditsWriteNothing(t *testing.T) {
+func TestForwardEditor(t *testing.T) {
+	t.Parallel()
 	upnp := router.PortForward{ID: "80", Name: "console", Protocol: router.UDP, Target: ip("192.168.1.70"),
 		External: ports(3074, 3074), Internal: ports(3074, 3074), Enabled: true}
 	add := func(change func(*router.PortForward)) edit { return edit{After: with(extra, change)} }
-	for name, tc := range map[string]struct {
-		edit edit
-		want string
-	}{
-		"stale rule":         {edit{Before: with(web, func(r *router.PortForward) { r.Name = "old" })}, router.ErrStale.Error()},
-		"upnp rule":          {edit{Before: &upnp}, "UPnP"},
-		"empty":              {edit{}, "empty edit"},
-		"separator in name":  {add(func(r *router.PortForward) { r.Name = "a|b" }), "name must"},
-		"quote in name":      {add(func(r *router.PortForward) { r.Name = "a'b" }), "name must"},
-		"used external port": {add(func(r *router.PortForward) { r.External, r.Internal = ports(443, 443), ports(1, 1) }), `used by rule "web"`},
-		"overlapping range":  {add(func(r *router.PortForward) { r.External, r.Internal = ports(6990, 7000), ports(6990, 7000) }), `used by rule "game"`},
-		"used internal port": {add(func(r *router.PortForward) { r.Target, r.Internal = web.Target, ports(8442, 8443) }), `used by rule "web"`},
-		"management port":    {add(func(r *router.PortForward) { r.External, r.Internal = ports(7547, 7547), ports(1, 1) }), "remote management"},
-		"router as target":   {add(func(r *router.PortForward) { r.Target = ip("192.168.1.1") }), "router itself"},
-		"broadcast target":   {add(func(r *router.PortForward) { r.Target = ip("192.168.1.255") }), "not a valid target"},
-		"ipv6 target":        {add(func(r *router.PortForward) { r.Target = ip("fe80::1") }), "IPv4"},
-		"range sizes differ": {add(func(r *router.PortForward) { r.Internal = ports(1, 1) }), "same size"},
-		"port zero":          {add(func(r *router.PortForward) { r.External = ports(0, 1) }), "invalid port"},
-		"clash on replace":   {edit{Before: &web, After: with(web, func(r *router.PortForward) { r.Protocol, r.External = router.UDP, ports(7005, 7005) })}, `used by rule "game"`},
-	} {
-		t.Run(name, func(t *testing.T) {
-			f := newFakeRules()
-			f.upnp = "80|console|UDP|192.168.1.70|3074|3074|3074|3074|Yes"
-			err := router.Save(t.Context(), openEditor(t, f), tc.edit)
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("got %v, want %q", err, tc.want)
-			}
-			if len(f.forms) != 0 {
-				t.Errorf("wrote %v", f.forms)
-			}
-		})
-	}
+	drivertest.RunEditor(t, suite, func(r *router.Router) router.Lister[router.PortForward] { return r.NAT.Forwards }, drivertest.Edits[router.PortForward]{
+		Valid: forwardEdits,
+		Stale: edit{Before: with(web, func(r *router.PortForward) { r.Name = "old" })},
+		Refused: map[string]drivertest.Refusal[router.PortForward]{
+			"upnp rule":          {Edit: edit{Before: &upnp}, Want: "UPnP"},
+			"empty":              {Edit: edit{}, Want: "empty edit"},
+			"separator in name":  {Edit: add(func(r *router.PortForward) { r.Name = "a|b" }), Want: "name must"},
+			"quote in name":      {Edit: add(func(r *router.PortForward) { r.Name = "a'b" }), Want: "name must"},
+			"used external port": {Edit: add(func(r *router.PortForward) { r.External, r.Internal = ports(443, 443), ports(1, 1) }), Want: `used by rule "web"`},
+			"overlapping range":  {Edit: add(func(r *router.PortForward) { r.External, r.Internal = ports(6990, 7000), ports(6990, 7000) }), Want: `used by rule "game"`},
+			"used internal port": {Edit: add(func(r *router.PortForward) { r.Target, r.Internal = web.Target, ports(8442, 8443) }), Want: `used by rule "web"`},
+			"management port":    {Edit: add(func(r *router.PortForward) { r.External, r.Internal = ports(7547, 7547), ports(1, 1) }), Want: "remote management"},
+			"router as target":   {Edit: add(func(r *router.PortForward) { r.Target = ip("192.168.1.1") }), Want: "router itself"},
+			"broadcast target":   {Edit: add(func(r *router.PortForward) { r.Target = ip("192.168.1.255") }), Want: "not a valid target"},
+			"ipv6 target":        {Edit: add(func(r *router.PortForward) { r.Target = ip("fe80::1") }), Want: "IPv4"},
+			"range sizes differ": {Edit: add(func(r *router.PortForward) { r.Internal = ports(1, 1) }), Want: "same size"},
+			"port zero":          {Edit: add(func(r *router.PortForward) { r.External = ports(0, 1) }), Want: "invalid port"},
+			"clash on replace":   {Edit: edit{Before: &web, After: with(web, func(r *router.PortForward) { r.Protocol, r.External = router.UDP, ports(7005, 7005) })}, Want: `used by rule "game"`},
+		}})
 }
 
 func TestFullTable(t *testing.T) {
@@ -211,24 +195,16 @@ func TestOddRuleCanBeDisabled(t *testing.T) {
 	}
 }
 
-func TestSaveNoticesProblems(t *testing.T) {
+func TestSaveNoticesOtherChanges(t *testing.T) {
 	t.Parallel()
-	for name, setup := range map[string]func(*fakeRules){
-		"write ignored":      func(f *fakeRules) { f.ignore = true },
-		"another rule wiped": func(f *fakeRules) { f.onPost = func() { f.slots[1] = "" } },
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			f := newFakeRules()
-			setup(f)
-			err := router.Save(t.Context(), openEditor(t, f), edit{After: &extra})
-			if !errors.Is(err, router.ErrUnverified) {
-				t.Errorf("got %v, want ErrUnverified", err)
-			}
-			if len(f.forms) != 1 {
-				t.Errorf("wrote %d times, want 1", len(f.forms))
-			}
-		})
+	f := newFakeRules()
+	f.onPost = func() { f.slots[1] = "" }
+	err := router.Save(t.Context(), openEditor(t, f), edit{After: &extra})
+	if !errors.Is(err, router.ErrUnverified) {
+		t.Errorf("got %v, want ErrUnverified", err)
+	}
+	if len(f.forms) != 1 {
+		t.Errorf("wrote %d times, want 1", len(f.forms))
 	}
 }
 
