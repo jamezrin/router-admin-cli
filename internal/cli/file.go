@@ -14,8 +14,9 @@ import (
 	"github.com/jamezrin/router-admin-cli/router"
 )
 
-// downloadCmd builds a command that saves a file from the router.
-func downloadCmd(a *app, use, short string, pick func(*router.Router) router.Downloader) *cobra.Command {
+// downloadCmd builds a command that saves a file from the router. Its optional
+// after runs in the same session once the file is saved.
+func downloadCmd(a *app, use, short string, pick func(*router.Router) router.Downloader, after func(ctx context.Context, r *router.Router, name string, force bool) error) *cobra.Command {
 	var (
 		name  string
 		force bool
@@ -34,7 +35,10 @@ func downloadCmd(a *app, use, short string, pick func(*router.Router) router.Dow
 				}
 				var err error
 				size, err = saveFile(name, force, func(w io.Writer) error { return d.Download(ctx, w) })
-				return err
+				if err != nil || after == nil {
+					return err
+				}
+				return after(ctx, r, name, force)
 			})
 			if err != nil {
 				return err
@@ -95,10 +99,12 @@ func saveFile(name string, force bool, write func(io.Writer) error) (size int64,
 	return info.Size(), os.Rename(f.Name(), name)
 }
 
-// uploadCmd builds a command that sends a file to the router.
-func uploadCmd(a *app, use, short string, pick func(*router.Router) router.Uploader) *cobra.Command {
+// uploadCmd builds a command that sends a file to the router. The user has to
+// type its name to confirm. Its check runs in the session, before that of the
+// driver.
+func uploadCmd(a *app, use, short string, pick func(*router.Router) router.Uploader, check func(ctx context.Context, r *router.Router, f *os.File) error) *cobra.Command {
 	var w writeFlags
-	return w.register(&cobra.Command{
+	return w.registerPhrase(&cobra.Command{
 		Use: use + " <file>", Short: short, Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f, err := os.Open(args[0])
@@ -118,6 +124,12 @@ func uploadCmd(a *app, use, short string, pick func(*router.Router) router.Uploa
 				if err := w.accept(cmd, err); err != nil {
 					return err
 				}
+				if err := check(ctx, r, f); err != nil {
+					return err
+				}
+				if _, err := f.Seek(0, io.SeekStart); err != nil {
+					return err
+				}
 				c, err := router.PlanUpload(ctx, u, router.File{Name: info.Name(), Size: info.Size(), ReadSeeker: f})
 				if err != nil {
 					return err
@@ -127,5 +139,5 @@ func uploadCmd(a *app, use, short string, pick func(*router.Router) router.Uploa
 				})
 			})
 		},
-	})
+	}, use)
 }

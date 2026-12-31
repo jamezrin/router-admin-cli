@@ -249,6 +249,11 @@ func kind(r *http.Request) drivertest.Kind {
 // open logs in to f.
 func open(t *testing.T, f *fakeRouter) *router.Router {
 	t.Helper()
+	return openAt(t, f)
+}
+
+func openAt(t *testing.T, f http.Handler) *router.Router {
+	t.Helper()
 	s := httptest.NewServer(f)
 	t.Cleanup(s.Close)
 	r, err := Driver{}.Open(t.Context(), s.URL, router.Credentials{Password: password})

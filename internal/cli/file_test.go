@@ -63,7 +63,7 @@ func execute(t *testing.T, build func(*app) *cobra.Command, args ...string) erro
 func TestDownload(t *testing.T) {
 	b := &fakeBackup{}
 	download := func(a *app) *cobra.Command {
-		return downloadCmd(a, "backup", "", func(*router.Router) router.Downloader { return b })
+		return downloadCmd(a, "backup", "", func(*router.Router) router.Downloader { return b }, nil)
 	}
 	dir := t.TempDir()
 	name := filepath.Join(dir, "router.cfg")
@@ -112,10 +112,11 @@ func TestDownload(t *testing.T) {
 func TestUpload(t *testing.T) {
 	b := &fakeBackup{}
 	upload := func(a *app) *cobra.Command {
-		return uploadCmd(a, "restore", "", func(*router.Router) router.Uploader { return b })
+		return uploadCmd(a, "restore", "", func(*router.Router) router.Uploader { return b },
+			func(context.Context, *router.Router, *os.File) error { return nil })
 	}
 	good, bad := secretFile(t, "ok and more"), secretFile(t, "bad")
-	if err := execute(t, upload, bad, "--yes"); err == nil || err.Error() != "not a backup" {
+	if err := execute(t, upload, bad, "--confirm", "restore"); err == nil || err.Error() != "not a backup" {
 		t.Errorf("got %v", err)
 	}
 	if err := execute(t, upload, good); !errors.Is(err, errNoConfirmation) {
@@ -124,10 +125,13 @@ func TestUpload(t *testing.T) {
 	if err := execute(t, upload, good, "--dry-run"); err != nil || b.sent != "" {
 		t.Errorf("sent %q, %v", b.sent, err)
 	}
-	if err := execute(t, upload, good, "--yes"); err != nil || b.sent != "ok and more\n" {
+	if err := execute(t, upload, good, "--confirm", "restore"); err != nil || b.sent != "ok and more\n" {
 		t.Errorf("sent %q, %v", b.sent, err)
 	}
-	if err := execute(t, upload, t.TempDir(), "--yes"); err == nil {
+	if err := execute(t, upload, good, "--confirm", "yes"); err == nil {
+		t.Error("took another word as the confirmation")
+	}
+	if err := execute(t, upload, t.TempDir(), "--confirm", "restore"); err == nil {
 		t.Error("sent a directory")
 	}
 }

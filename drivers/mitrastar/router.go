@@ -16,6 +16,16 @@ type fetchFunc func(ctx context.Context, path string) (string, error)
 // postFunc submits a form to a path.
 type postFunc func(ctx context.Context, path string, form url.Values) error
 
+// session is what features need beyond pages and forms. Only client
+// implements it.
+type session interface {
+	router.Reopener
+	// changePassword logs in again once, with another password.
+	changePassword(ctx context.Context, password router.Secret) error
+	download(ctx context.Context, path string, w io.Writer) error
+	upload(ctx context.Context, path string, fields []field, file router.File) (page string, err error)
+}
+
 // newRouter lists the features. They take one sorted line each, so that those
 // added in parallel rarely conflict. The name given to writer is the tag of the
 // feature in router.Router.
@@ -48,10 +58,23 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.Security.MACFilters = macFilterEditor{d.writer("firewall filters")}
 	r.Security.Parental = parentalEditor{d.writer("parental")}
 	r.Security.Policies = router.ListerFunc[router.FirewallPolicy](d.firewallPolicies)
+	r.System.Backup = backup{d}
+	r.System.FactoryReset = factoryReset{d.writer("factory-reset")}
+	r.System.Firmware = router.ReaderFunc[router.Firmware](d.firmwareInfo)
 	r.System.Log = categoryLog{d.writer("logs")}
+	r.System.LogClear = logClear{d.writer("logs clear")}
+	r.System.LogEmail = logEmail{d.writer("logs email")}
+	r.System.LogExport = logExport{d}
+	r.System.LogSettings = logSettings{d.writer("logs settings")}
+	r.System.Password = passwordChanger{d.writer("password")}
+	r.System.Ping = probe{d.writer("ping"), ping}
+	r.System.Reboot = reboot{d.writer("reboot")}
 	r.System.Remote = remoteEditor{d.writer("remote")}
 	r.System.RemoteSwitch = remoteSwitch{d.writer("remote switch")}
+	r.System.Restore = restore{d.writer("restore")}
+	r.System.Settings = systemSettings{d.writer("system")}
 	r.System.Status = router.ReaderFunc[router.Status](d.status)
+	r.System.Traceroute = probe{d.writer("traceroute"), traceroute}
 	r.VoIP.Accounts = router.ListerFunc[router.VoIPAccount](d.voipAccounts)
 	r.VoIP.Phone = phoneSetting{d.writer("voip phone")}
 	r.VoIP.Providers = router.ListerFunc[router.VoIPProvider](d.voipProviders)
@@ -85,7 +108,7 @@ func (d device) extensions() []router.Extension {
 type device struct {
 	fetch    fetchFunc
 	post     postFunc
-	session  router.Reopener
+	session  session
 	profile  profile
 	firmware string
 }
