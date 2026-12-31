@@ -20,11 +20,6 @@ type Driver struct{}
 
 var modelRe = regexp.MustCompile(`sampleImg_(GPT\w+)`)
 
-// tested maps the models verified against real hardware to their label name.
-var tested = map[string]string{
-	"GPT2742GX4X5v6": "GPT-2742GX4X5 v6",
-}
-
 func (Driver) Name() string { return "mitrastar" }
 
 func (d Driver) Detect(ctx context.Context, baseURL string) (router.Identity, error) {
@@ -48,11 +43,8 @@ func identify(page string) (router.Identity, error) {
 	if m == nil || !sidRe.MatchString(page) {
 		return router.Identity{}, router.ErrNotDetected
 	}
-	id := router.Identity{Driver: Driver{}.Name(), Vendor: "MitraStar", Model: m[1]}
-	if name, ok := tested[m[1]]; ok {
-		id.Model, id.Tested = name, true
-	}
-	return id, nil
+	p, tested := profileOf(m[1])
+	return router.Identity{Driver: Driver{}.Name(), Vendor: "MitraStar", Model: p.name, Tested: tested}, nil
 }
 
 func (Driver) Open(ctx context.Context, baseURL string, cr router.Credentials) (*router.Router, error) {
@@ -64,10 +56,15 @@ func (Driver) Open(ctx context.Context, baseURL string, cr router.Credentials) (
 	if err != nil {
 		return nil, err
 	}
-	// Other models may read well enough, but writing to them is a gamble.
-	var post postFunc
-	if id, err := identify(page); err == nil && id.Tested {
-		post = c.post
+	model := ""
+	if m := modelRe.FindStringSubmatch(page); m != nil {
+		model = m[1]
 	}
-	return newRouter(c.get, post, c), nil
+	p, known := profileOf(model)
+	d := device{fetch: c.get, post: c.post, session: c, profile: p}
+	if known {
+		// Without the firmware, all writes are untested.
+		d.firmware, _ = d.readFirmware(ctx)
+	}
+	return newRouter(d, c), nil
 }

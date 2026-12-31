@@ -15,8 +15,6 @@ import (
 
 const (
 	forwardsPage = "applications.cgi"
-	// Entries from this index on are created by devices through UPnP.
-	forwardSlots = 80
 	freeSlot     = "N/A"
 )
 
@@ -40,6 +38,9 @@ type rule struct {
 // ruleTable is the state needed to read and check port rules.
 type ruleTable struct {
 	rules []rule
+	// slots is the size of the table. Entries from this index on are created by
+	// devices through UPnP.
+	slots int
 	page  *page
 }
 
@@ -51,7 +52,7 @@ func (d device) ruleTable(ctx context.Context) (ruleTable, error) {
 	if err != nil {
 		return ruleTable{}, err
 	}
-	t := ruleTable{page: p}
+	t := ruleTable{page: p, slots: d.profile.maxForwards}
 	for _, row := range strings.Split(p.jsVar("parsePortMapping"), "&") {
 		if row == "" {
 			continue
@@ -109,9 +110,10 @@ func formatProtocol(p router.Protocol) string {
 }
 
 // forwardEditor implements router.Editor.
-type forwardEditor struct {
-	device
-	post postFunc
+type forwardEditor struct{ writer }
+
+func (f forwardEditor) Limits(context.Context) (any, error) {
+	return router.ListLimits{MaxItems: f.profile.maxForwards}, nil
 }
 
 func (f forwardEditor) List(ctx context.Context) ([]router.PortForward, error) {
@@ -148,7 +150,7 @@ func (f forwardEditor) prepare(ctx context.Context, e router.Edit[router.PortFor
 			if r.PortForward != *e.Before {
 				continue
 			}
-			if r.locked || r.slot >= forwardSlots {
+			if r.locked || r.slot >= t.slots {
 				return nil, fmt.Errorf("rule %q is managed by the router or by UPnP", r.Name)
 			}
 			slot = r.slot
@@ -198,8 +200,8 @@ func (f forwardEditor) prepare(ctx context.Context, e router.Edit[router.PortFor
 // freeSlot finds an empty slot the way the router's page does.
 func (t ruleTable) freeSlot() (int, error) {
 	names := quotedRe.FindAllStringSubmatch(t.page.find(slotNamesRe, "rule slots"), -1)
-	if len(names) != forwardSlots {
-		t.page.fail("found %d rule slots instead of %d", len(names), forwardSlots)
+	if len(names) != t.slots {
+		t.page.fail("found %d rule slots instead of %d", len(names), t.slots)
 	}
 	if t.page.err != nil {
 		return 0, t.page.err
@@ -213,7 +215,7 @@ func (t ruleTable) freeSlot() (int, error) {
 			return i, nil
 		}
 	}
-	return 0, fmt.Errorf("the router already has %d port rules, its maximum", forwardSlots)
+	return 0, fmt.Errorf("the router already has %d port rules, its maximum", t.slots)
 }
 
 // check applies the rules that the router's page enforces in JavaScript. The

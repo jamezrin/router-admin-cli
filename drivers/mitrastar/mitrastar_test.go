@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -29,13 +30,13 @@ func fixture(t testing.TB, name string) string {
 // saved returns a router that reads anonymised pages. Entries in replace
 // override a page by name.
 func saved(t *testing.T, replace map[string]string) *router.Router {
-	return newRouter(func(_ context.Context, path string) (string, error) {
+	return newRouter(device{profile: gpt2742gx4x5v6, fetch: func(_ context.Context, path string) (string, error) {
 		name := strings.TrimPrefix(path, "/cgi-bin/")
 		if s, ok := replace[name]; ok {
 			return s, nil
 		}
 		return fixture(t, name+".html"), nil
-	}, nil, nil)
+	}}, nil)
 }
 
 func ip(s string) netip.Addr { return netip.MustParseAddr(s) }
@@ -69,7 +70,7 @@ func TestStatus(t *testing.T) {
 	s := get(t, saved(t, nil).System.Status)
 	cpu, mem := 8, 69
 	equal(t, s, router.Status{
-		Model: "GPT-2742GX4X5v6", Firmware: "GL_test_firmware", Serial: "SERIAL123", MAC: "02:00:00:00:00:01",
+		Model: "GPT-2742GX4X5v6", Firmware: "GL_g2.5_100XNT0b23", Serial: "SERIAL123", MAC: "02:00:00:00:00:01",
 		UptimeSeconds: 8*86400 + 13*3600 + 29*60, CPUPercent: &cpu, MemoryPercent: &mem,
 		Optical: &router.Optical{RxPowerDBm: -18.24, TxPowerDBm: 2.31, TemperatureC: 48.5, VoltageV: 3.29,
 			UptimeSeconds: 8*86400 + 13*3600 + 27*60 + 42},
@@ -133,6 +134,8 @@ func TestWiFi(t *testing.T) {
 type fakeRouter struct {
 	t       testing.TB
 	expired bool
+	session int // the number of the last one, or 0 if it ended
+	logins  int
 	rules   *fakeRules
 	leases  *fakeLeases
 }
@@ -155,10 +158,12 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, `window.parent.location.href="/cgi-bin/logIn_mhs_pw_error.cgi";`)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "abc", Path: "/"})
+		f.logins++
+		f.session = f.logins
+		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: strconv.Itoa(f.session), Path: "/"})
 	case r.URL.Path == loginPath:
 		fmt.Fprint(w, fixture(f.t, "login.html"))
-	case ck == nil || f.expired:
+	case ck == nil || f.expired || ck.Value != strconv.Itoa(f.session):
 		http.Redirect(w, r, "/cgi-bin/logIn_mhs.cgi", http.StatusFound)
 	case r.URL.Path == logoutPath:
 	case r.URL.Path == "/cgi-bin/"+forwardsPage:
@@ -203,6 +208,7 @@ var suite = drivertest.Suite{
 			Handler:      f,
 			Kind:         kind,
 			Expire:       func() { f.expired = true },
+			EndSession:   func() { f.session = 0 },
 			IgnoreWrites: func() { f.rules.ignore, f.leases.ignore = true, true },
 		}
 	},

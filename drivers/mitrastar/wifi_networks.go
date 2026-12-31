@@ -30,7 +30,8 @@ func (d device) allNetworks(ctx context.Context) ([]network, error) {
 		if err != nil {
 			return nil, err
 		}
-		for i := 1; p.has(fmt.Sprintf("SSID_MoreAP%s_%d", b.moreSuffix, i)); i++ {
+		i := 1
+		for ; p.has(fmt.Sprintf("SSID_MoreAP%s_%d", b.moreSuffix, i)); i++ {
 			icon := p.attr(fmt.Sprintf("Active_status_icon%s_%d", b.moreSuffix, i), "src")
 			out = append(out, network{router.WiFiNetwork{
 				SSID:     p.text(fmt.Sprintf("SSID_MoreAP%s_%d", b.moreSuffix, i)),
@@ -38,6 +39,9 @@ func (d device) allNetworks(ctx context.Context) ([]network, error) {
 				Enabled:  on && iconOn(icon),
 				Security: p.text(fmt.Sprintf("AuthMode_MoreAP%s_%d", b.moreSuffix, i)),
 			}, b, i})
+		}
+		if n := d.profile.ssidsPerBand; n != 0 && i != n {
+			p.fail("found %d networks instead of %d", i, n)
 		}
 		if p.err != nil {
 			return nil, p.err

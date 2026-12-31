@@ -44,7 +44,7 @@ func TestForwards(t *testing.T) {
 
 // fakeRules stores port rules like the router, one per slot.
 type fakeRules struct {
-	slots  [forwardSlots]string
+	slots  [80]string
 	upnp   string
 	ignore bool   // accept writes without applying them
 	onPost func() // runs before a write is handled

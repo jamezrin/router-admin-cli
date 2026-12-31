@@ -7,6 +7,16 @@ import (
 	"github.com/jamezrin/router-admin-cli/router"
 )
 
+const firmwareID = "MLG_FirmwareVersion_Value_ConnectionStatus"
+
+func (d device) readFirmware(ctx context.Context) (string, error) {
+	p, err := d.page(ctx, "statusview.cgi")
+	if err != nil {
+		return "", err
+	}
+	return p.text(firmwareID), p.err
+}
+
 func (d device) status(ctx context.Context) (router.Status, error) {
 	p, err := d.page(ctx, "statusview.cgi")
 	if err != nil {
@@ -14,7 +24,7 @@ func (d device) status(ctx context.Context) (router.Status, error) {
 	}
 	s := router.Status{
 		Model:    p.text("ModelName_Value_ConnectionStatus"),
-		Firmware: p.text("MLG_FirmwareVersion_Value_ConnectionStatus"),
+		Firmware: p.text(firmwareID),
 		Serial:   p.optional("Serial_number_Value"),
 		MAC:      mac(p.optional("MACAddressColon_Value_ConnectionStatus")),
 		UptimeSeconds: 86400*p.int("MLG_Status_SysUpTime_Days_Value") +
@@ -32,6 +42,9 @@ func (d device) status(ctx context.Context) (router.Status, error) {
 			port.Rate = p.optional(fmt.Sprintf("MLG_Home_LAN%d_Rate_Value", i))
 		}
 		s.Ports = append(s.Ports, port)
+	}
+	if n := d.profile.ethernetPorts; n != 0 && len(s.Ports) != n {
+		p.fail("found %d Ethernet ports instead of %d", len(s.Ports), n)
 	}
 	ponUptime := p.optional("MLG_Home_PonUp_Value")
 	if p.err != nil {
