@@ -156,7 +156,12 @@ func (f Field) Set(ptr any, text string) error {
 		return nil
 	}
 	if v.Kind() != reflect.Slice {
-		return f.parse(v, text)
+		parsed := reflect.New(v.Type()).Elem()
+		if err := f.parse(parsed, text); err != nil {
+			return err
+		}
+		v.Set(parsed)
+		return nil
 	}
 	list := reflect.Zero(v.Type())
 	if text != "" {
