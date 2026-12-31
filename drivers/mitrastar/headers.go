@@ -7,12 +7,14 @@ import (
 	"crypto/tls"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
 // newTransport returns a transport that understands the pages whose headers the
-// router does not end well: gponPassword.cgi has no blank line before the HTML,
-// and that of qos_shaper.cgi has a space. Browsers accept both, net/http neither.
+// router does not end well: gponPassword.cgi and firewareUpgrade.cgi have no
+// blank line before the HTML, and that of qos_shaper.cgi has a space. Browsers
+// accept them, but net/http does not.
 func newTransport() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	// Each connection then has a single answer, so only its start needs a fix.
@@ -39,8 +41,11 @@ type headerFixer struct {
 	net.Conn
 	r    *bufio.Reader
 	line bytes.Buffer // read, but not returned yet
-	body bool
+	// started and body say whether the status line and the headers are over.
+	started, body bool
 }
+
+var headerRe = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+:")
 
 func (h *headerFixer) Read(b []byte) (int, error) {
 	if h.line.Len() == 0 {
@@ -51,9 +56,10 @@ func (h *headerFixer) Read(b []byte) (int, error) {
 		switch {
 		case strings.TrimSpace(line) == "" && err == nil:
 			line, h.body = "\r\n", true
-		case strings.HasPrefix(line, "<"):
+		case h.started && line != "" && !headerRe.MatchString(line):
 			line, h.body = "\r\n"+line, true
 		}
+		h.started = true
 		if line == "" {
 			return 0, err
 		}

@@ -13,6 +13,7 @@ func TestPagesWithBadHeaders(t *testing.T) {
 	const page = "<html>\n\n<p>two</p>\n</html>"
 	for name, answer := range map[string]string{
 		"good":              head + "\r\n" + page,
+		"byte order mark":   head + "\ufeff" + page,
 		"no blank line":     head + page,
 		"space in the line": head + " \r\n" + page,
 		"only line feeds":   strings.ReplaceAll(head, "\r", "") + "\n" + page,
@@ -39,7 +40,7 @@ func TestPagesWithBadHeaders(t *testing.T) {
 				t.Fatal(err)
 			}
 			for range 2 {
-				if got, err := c.get(context.Background(), "/"); err != nil || got != page {
+				if got, err := c.get(context.Background(), "/"); err != nil || strings.TrimPrefix(got, "\ufeff") != page {
 					t.Errorf("got %q, %v", got, err)
 				}
 			}
