@@ -10,8 +10,10 @@ import (
 )
 
 func (a *app) voipCmd() *cobra.Command {
-	return getCmd(a, "voip", "Show the status of phone lines and phones",
+	cmd := getCmd(a, "voip", "Show the status of phone lines and phones, and change the phone service",
 		func(r *router.Router) router.Reader[router.VoIPStatus] { return r.VoIP.Status }, voipTable)
+	cmd.AddCommand(a.voipAccountsCmd(), a.voipPhoneCmd(), a.voipProvidersCmd(), a.speedDialCmd())
+	return cmd
 }
 
 func voipTable(s router.VoIPStatus) [][]string {

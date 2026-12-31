@@ -1,0 +1,25 @@
+<form name="RemMagDNS" method="post" action="/cgi-bin/RemMagDNS.cgi" autocomplete="off">
+<input type="text" id="RemoteMGMT_DNSPort" name="DNSservicePort" disabled value="53" >
+<select id="RemoteMGMT_DNSInterface" name="DNSAccessInterface" >
+<option value="Disable" >Disable</option>
+<option value="LAN" selected>LAN</option>
+</select>
+<input type="radio" id="RemoteMGMT_DNSTypeAll" name="btndns" value="all" checked>
+<input type="radio" id="RemoteMGMT_DNSTypeRange" name="btndns" value="range" >
+<input type="text" id="txtdnsip1" name="txtdnsip1" value="0.0.0.0" disabled>
+<input type="text" id="txtdnsip2" name="txtdnsip2" value="0.0.0.0" disabled>
+<input type="text" id="txtdnsip3"name="txtdnsip3" value="0.0.0.0" disabled>
+<input type="text" id="txtdnsip4" name="txtdnsip4" value="0.0.0.0" disabled>
+<input type="text" id="txtdnsip5" name="txtdnsip5" value="0.0.0.0" disabled>
+<input type="text" id="txtdnsip6" name="txtdnsip6" value="0.0.0.0" disabled>
+<input type="text" id="txtdnsip7" name="txtdnsip7" value="0.0.0.0" disabled>
+<input type="text" id="txtdnsip8" name="txtdnsip8" value="0.0.0.0" disabled>
+<input type="hidden" name="RemMagDNS_H" value="0">
+<input type="hidden" name="PageNum" value="5">
+<input type="hidden" name="btndns1" value="all">
+<input type="hidden" name="CommonActivateRDO" value="Yes">
+<input type="hidden" name="CommonDisActivateRDO" value="No">
+<input type="hidden" name="Activate_H" value="Yes">
+<input type="hidden" name="Application_H" value="DNS">
+<input type="hidden" name="radioFlag" value="1">
+</form>

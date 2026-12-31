@@ -39,6 +39,10 @@ type System struct {
 	// Log may also be a CategoryLog: use ByCategory to find out.
 	Log Lister[LogEntry] `feature:"logs"`
 
+	Remote Lister[RemoteService] `feature:"remote"`
+
+	RemoteSwitch Reader[RemoteSwitch] `feature:"remote switch"`
+
 	Status Reader[Status] `feature:"status"`
 }
 
@@ -84,6 +88,14 @@ type NAT struct {
 }
 
 type VoIP struct {
+	Accounts Lister[VoIPAccount] `feature:"voip accounts"`
+
+	Phone Reader[PhoneSettings] `feature:"voip phone"`
+
+	Providers Lister[VoIPProvider] `feature:"voip providers"`
+
+	SpeedDial Lister[SpeedDial] `feature:"voip speed-dial"`
+
 	Status Reader[VoIPStatus] `feature:"voip"`
 }
 

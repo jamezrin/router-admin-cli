@@ -1,0 +1,52 @@
+<form name="RemMagSNMP" method="post" action="/cgi-bin/RemMagSNMP.cgi" autocomplete="off">
+<INPUT TYPE="HIDDEN" NAME="SNMP_active"  VALUE="Yes">
+<INPUT TYPE="HIDDEN" NAME="SNMP_deactive"  VALUE="No">
+<input type="text" name="SNMPservicePort"  value="161">
+<select name="SNMPAccessInterface" >
+<option value="Both" >LAN & WAN</option>
+<option value="Disable" selected>Disable</option>
+<option value="LAN" >LAN</option>
+<option value="WAN" >WAN</option>
+</select>
+<INPUT TYPE="RADIO" NAME="SNMPv3_enable"  VALUE="Enable"  >
+<INPUT TYPE="RADIO" NAME="SNMPv3_enable"  VALUE="Disabled" checked >
+<input type="radio" name="btnsnmp" value="all" checked>
+<input type="radio" name="btnsnmp" value="range" >
+<input type="text" name="txtsnmpip1" value="0.0.0.0" disabled>
+<input type="text" name="txtsnmpip2" value="0.0.0.0" disabled>
+<input type="text" name="txtsnmpip3" value="0.0.0.0" disabled>
+<input type="text" name="txtsnmpip4" value="0.0.0.0" disabled>
+<input type="text" name="txtsnmpip5" value="0.0.0.0" disabled>
+<input type="text" name="txtsnmpip6" value="0.0.0.0" disabled>
+<input type="text" name="txtsnmpip7" value="0.0.0.0" disabled>
+<input type="text" name="txtsnmpip8" value="0.0.0.0" disabled>
+<input  name="SNMP_get"  value="reader" />
+<input   name="SNMP_set" value="writer" />
+<input  name="SNMP_trapcommunity"  value="traps" />
+<input  name="SNMP_trapdestination"  value="0.0.0.0" />
+<input  name="SNMP_trapdestination_IPv6"  value="none" />
+<input  name="SNMPv3_User"  value="user" />
+<SELECT NAME="Access_Permissions" SIZE="1" >
+<option value="RO" >RO
+<option value="RW" selected>RW
+</SELECT>
+<SELECT NAME="Auth_Proto" SIZE="1" >
+<option value="MD5" >MD5
+<option value="SHA" selected>SHA
+</SELECT>
+<input  name="Auth_Passwd"  value="authpass1" />
+<SELECT NAME="Privacy_Proto" SIZE="1" >
+<option value="DES" selected>DES
+<option value="AES" >AES
+</SELECT>
+<input  name="Privacy_Passwd"  value="privpass1" />
+<input type="hidden" name="RemMagSNMP_H" value="0">
+<input type="hidden" name="PageNum" value="4">
+<input type="hidden" name="v3_enable" value="No">
+<input type="hidden" name="btnsnmp1" value="all">
+<input type="hidden" name="CommonActivateRDO" value="Yes">
+<input type="hidden" name="CommonDisActivateRDO" value="No">
+<input type="hidden" name="Activate_H" value="Yes">
+<input type="hidden" name="Application_H" value="SNMP">
+<input type="hidden" name="radioFlag" value="1">
+</form>

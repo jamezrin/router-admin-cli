@@ -36,7 +36,13 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.Network.Traffic = router.ListerFunc[router.Traffic](d.traffic)
 	r.Network.WAN = router.ListerFunc[router.WAN](d.wan)
 	r.System.Log = categoryLog{d.writer("logs")}
+	r.System.Remote = remoteEditor{d.writer("remote")}
+	r.System.RemoteSwitch = remoteSwitch{d.writer("remote switch")}
 	r.System.Status = router.ReaderFunc[router.Status](d.status)
+	r.VoIP.Accounts = router.ListerFunc[router.VoIPAccount](d.voipAccounts)
+	r.VoIP.Phone = phoneSetting{d.writer("voip phone")}
+	r.VoIP.Providers = router.ListerFunc[router.VoIPProvider](d.voipProviders)
+	r.VoIP.SpeedDial = speedDialEditor{d.writer("voip speed-dial")}
 	r.VoIP.Status = router.ReaderFunc[router.VoIPStatus](d.voip)
 	r.WiFi.Networks = router.ListerFunc[router.WiFiNetwork](d.networks)
 	r.WiFi.Radios = router.ListerFunc[router.Radio](d.radios)
@@ -50,13 +56,13 @@ func newRouter(d device, closer io.Closer) *router.Router {
 }
 
 // extensions lists the features that only MitraStar routers have, sorted, one
-// per line. The profile of a model says which ones it has. For example:
-//
-//	router.ExtendSetting("gpon-password", "Password of the fibre network", gponPassword{d.writer("extra gpon-password")}),
+// per line. The profile of a model says which ones it has.
 func (d device) extensions() []router.Extension {
 	return []router.Extension{
+		router.ExtendSetting("gpon-password", "Password that identifies the router on the fibre network", newGPONSetting(d.writer("extra gpon-password"))),
 		router.ExtendSetting("nat-full-feature", "Let connections use the NAT mode that follows nat-mappings", fullFeatureSetting{d.writer("extra nat-full-feature")}),
 		router.ExtendEditor("nat-mappings", "Fixed translations between local and public addresses", mappingEditor{d.writer("extra nat-mappings")}),
+		router.ExtendSetting("snmp", "Communities, traps and SNMPv3 user", snmpSetting{d.writer("extra snmp")}),
 	}
 }
 

@@ -1,0 +1,27 @@
+<form name="RemMagSSH" method="post" action="/cgi-bin/RemMagSSH.cgi" autocomplete="off">
+<input type="text" id="RemoteMGMT_SSHPort" name="SSHservicePort" value="22">
+<select id="RemoteMGMT_SSHInterface" name="SSHAccessInterface" >
+<option value="Both" >LAN & WAN</option>
+<option value="Disable" >Disable</option>
+<option value="LAN" selected>LAN</option>
+<option value="WAN" >WAN</option>
+</select>
+<input type="radio" id="RemoteMGMT_SSHTypeAll" name="btnssh" value="all" checked>
+<input type="radio" id="RemoteMGMT_SSHTypeRange" name="btnssh" value="range" >
+<input type="text" id="txtsship1" name="txtsship1" value="0.0.0.0" disabled>
+<input type="text" id="txtsship2" name="txtsship2" value="0.0.0.0" disabled>
+<input type="text" id="txtsship3" name="txtsship3" value="0.0.0.0" disabled>
+<input type="text" id="txtsship4" name="txtsship4" value="0.0.0.0" disabled>
+<input type="text" id="txtsship5" name="txtsship5" value="0.0.0.0" disabled>
+<input type="text" id="txtsship6" name="txtsship6" value="0.0.0.0" disabled>
+<input type="text" id="txtsship7" name="txtsship7" value="0.0.0.0" disabled>
+<input type="text" id="txtsship8" name="txtsship8" value="0.0.0.0" disabled>
+<input type="hidden" name="RemMagSSH_H" value="0">
+<input type="hidden" name="PageNum" value="7">
+<input type="hidden" name="btnssh1" value="all">
+<input type="hidden" name="CommonActivateRDO" value="Yes">
+<input type="hidden" name="CommonDisActivateRDO" value="No">
+<input type="hidden" name="Activate_H" value="Yes">
+<input type="hidden" name="Application_H" value="SSH">
+<input type="hidden" name="radioFlag" value="1">
+</form>

@@ -1,0 +1,21 @@
+<form name="phone_form" method="post" ACTION="/cgi-bin/phone.cgi" autocomplete="off">
+<input name="ismodify" type="HIDDEN" value=""; />
+<input name="orangeIndex" type="HIDDEN" value=""; />
+<input type="hidden" name="rebootFlag" value="0">
+<input type="HIDDEN" name="sessionKey" id="sessionKey" value="">
+<input name="Country_code" type="HIDDEN" value=""; />
+<select id="Region_Setting" NAME="Region_Setting">
+<OPTION value="0" >Brazil</OPTION>
+<OPTION value="1" >Chile</OPTION>
+<OPTION value="2" selected>Spain</OPTION>
+<OPTION value="3" >Colombia</OPTION>
+<OPTION value="4" >Peru</OPTION>
+<OPTION value="5" >Argentina</OPTION>
+</SELECT>
+<INPUT TYPE="hidden" NAME="Region_Setting_data" VALUE="ES" >
+<select id="Call_Service_Mode_List" NAME="Call_Service_Mode">
+<OPTION value="0"  selected>Europe Type</OPTION>
+<OPTION value="1"  >USA Type</OPTION>
+</SELECT>
+<INPUT TYPE="hidden" NAME="Call_Service_data" VALUE="0" >
+</form>
