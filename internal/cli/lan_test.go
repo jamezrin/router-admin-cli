@@ -173,3 +173,16 @@ func TestClientConnectionAndRename(t *testing.T) {
 		t.Errorf("got %+v", d.rename.in)
 	}
 }
+
+func TestSeveralLANs(t *testing.T) {
+	a := netip.MustParseAddr
+	guest := router.LAN{Name: "guest", IP: a("192.168.3.1"), Netmask: a("255.255.255.0")}
+	home := router.LAN{Name: "lan", IP: a("192.168.1.1"), Netmask: a("255.255.255.0"), Others: []router.LAN{guest}}
+	rows := lanTable(home)
+	if n := len(lanTable(guest)); len(rows) != 2*n+1 || rows[n+1][1] != "guest" {
+		t.Errorf("got %v", rows)
+	}
+	if rows := lanTable(router.LAN{IP: guest.IP}); rows[0][0] != "Router IP" {
+		t.Errorf("got %v without a name", rows)
+	}
+}

@@ -19,25 +19,48 @@ const (
 	defaultPoolSize  = 150
 )
 
-// lan describes the network called "lan". Others, such as one for guests, are
-// left out.
+// lan describes the network called "lan", or else the first local one, and
+// gives the others in it. Those that are down have no address, and are left out.
 func (d device) lan(ctx context.Context) (router.LAN, error) {
 	n, err := d.network(ctx)
 	if err != nil {
 		return router.LAN{}, err
 	}
-	k := slices.IndexFunc(n.ifaces, func(i iface) bool { return i.Name == lanName })
-	if k < 0 || len(n.ifaces[k].IPv4) == 0 {
-		return router.LAN{}, errors.New(`the router has no network called "lan" with an IPv4 address`)
-	}
-	p := n.ifaces[k].IPv4[0].prefix()
-	l := router.LAN{IP: p.Addr(), Netmask: netmask(p)}
 	servers, err := d.sections(ctx, "dhcp", "dhcp")
 	if err != nil {
 		return router.LAN{}, err
 	}
+	var lans []router.LAN
+	for _, i := range n.ifaces {
+		if !n.isLAN(i) {
+			continue
+		}
+		l, err := describeLAN(i, servers)
+		if err != nil {
+			return router.LAN{}, fmt.Errorf("network %s: %w", i.Name, err)
+		}
+		if i.Name == lanName {
+			lans = slices.Insert(lans, 0, l)
+		} else {
+			lans = append(lans, l)
+		}
+	}
+	if len(lans) == 0 {
+		return router.LAN{}, errors.New("the router has no local network with an IPv4 address")
+	}
+	main := lans[0]
+	if len(lans) > 1 {
+		main.Others = lans[1:]
+	}
+	return main, nil
+}
+
+// describeLAN takes the settings of all the DHCP servers.
+func describeLAN(i iface, servers []section) (l router.LAN, err error) {
+	p := i.IPv4[0].prefix()
+	l = router.LAN{Name: i.Name, IP: p.Addr(), Netmask: netmask(p)}
 	for _, s := range servers {
-		if s.get("interface") == lanName && servesDHCP(s) {
+		if s.get("interface") == i.Name && servesDHCP(s) {
 			l.DHCP = true
 			l.PoolStart, l.PoolEnd, err = pool(s, p)
 			l.DNS = announcedDNS(s)

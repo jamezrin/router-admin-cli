@@ -81,6 +81,14 @@ func (n network) wanZone() (zone, bool) {
 	return n.zones[k], true
 }
 
+// isLAN reports whether i is a local network with an IPv4 address. Unlike one
+// called "lan", others must have a fixed address, which leaves out VPNs.
+func (n network) isLAN(i iface) bool {
+	z, _ := n.zoneOf(i)
+	return len(i.IPv4) > 0 && (i.Name == lanName ||
+		i.Proto == "static" && !z.isWAN() && !i.IPv4[0].Address.IsLoopback())
+}
+
 // local returns the local interface whose network contains ip, and that network.
 func (n network) local(ip netip.Addr) (iface, netip.Prefix, bool) {
 	for _, i := range n.ifaces {

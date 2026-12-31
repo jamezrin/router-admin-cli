@@ -21,17 +21,25 @@ func (a *app) lanCmd() *cobra.Command {
 }
 
 func lanTable(l router.LAN) [][]string {
-	rows := [][]string{
-		{"Router IP", addr(l.IP)},
-		{"Netmask", addr(l.Netmask)},
-		{"DNS", dash(lanDNSText(l.DNSMode, l.DNS))},
-		{"DHCP", dhcpText(l)},
+	var rows [][]string
+	if l.Name != "" {
+		rows = append(rows, []string{"Network", l.Name})
 	}
+	rows = append(rows,
+		[]string{"Router IP", addr(l.IP)},
+		[]string{"Netmask", addr(l.Netmask)},
+		[]string{"DNS", dash(lanDNSText(l.DNSMode, l.DNS))},
+		[]string{"DHCP", dhcpText(l)},
+	)
 	if l.PoolStart.IsValid() {
 		rows = append(rows, []string{"DHCP range", addr(l.PoolStart) + " - " + addr(l.PoolEnd)})
 	}
 	if l.LeaseTime != 0 {
 		rows = append(rows, []string{"Lease time", l.LeaseTime.String()})
+	}
+	for _, other := range l.Others {
+		rows = append(rows, []string{""})
+		rows = append(rows, lanTable(other)...)
 	}
 	return rows
 }
@@ -185,7 +193,9 @@ func (a *app) lanDHCPCmd() *cobra.Command {
 		return editSetting(a, cmd, w, pickLAN, describeLAN, change)
 	}
 	// without returns l with nobody giving addresses.
-	without := func(l router.LAN) router.LAN { return router.LAN{IP: l.IP, Netmask: l.Netmask} }
+	without := func(l router.LAN) router.LAN {
+		return router.LAN{Name: l.Name, IP: l.IP, Netmask: l.Netmask, Others: l.Others}
+	}
 
 	var on, off, relay writeFlags
 	var f dhcpFlags

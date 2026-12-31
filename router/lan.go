@@ -9,6 +9,8 @@ import (
 // LAN is the IPv4 side of the local network. Without a DHCP server the pool,
 // the lease time and the DNS servers are empty.
 type LAN struct {
+	// Name is only given by routers that can have several networks.
+	Name    string     `json:"name,omitempty"`
 	IP      netip.Addr `json:"ip"`
 	Netmask netip.Addr `json:"netmask"`
 	// DHCP reports whether the router gives addresses to devices.
@@ -23,6 +25,9 @@ type LAN struct {
 	// DNS are the servers that devices are told to use. They are only given if
 	// they were chosen by hand.
 	DNS []netip.Addr `json:"dns,omitempty"`
+	// Others are the other local networks, such as one for guests. They can only
+	// be read.
+	Others []LAN `json:"others,omitempty"`
 }
 
 // DNSMode is where the DNS servers that devices get come from.
