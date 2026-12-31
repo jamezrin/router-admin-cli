@@ -167,12 +167,23 @@ type fakeRouter struct {
 	rules    *fakeRules
 	leases   *fakeLeases
 	settings *fakeSettings
+	nat      *fakeNAT
+	triggers *fakeTriggers
 }
 
 const password = "s3cret"
 
 func newFakeRouter(t testing.TB) *fakeRouter {
-	return &fakeRouter{t: t, password: password, replace: strings.NewReplacer(), rules: newFakeRules(), leases: newFakeLeases(), settings: newFakeSettings(t)}
+	return &fakeRouter{
+		t:        t,
+		password: password,
+		replace:  strings.NewReplacer(),
+		rules:    newFakeRules(),
+		leases:   newFakeLeases(),
+		settings: newFakeSettings(t),
+		triggers: newFakeTriggers(),
+		nat:      newFakeNAT(),
+	}
 }
 
 func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -202,6 +213,10 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.leases.serve(w, r)
 	case f.settings.serves(r.URL.Path):
 		f.settings.serve(w, r)
+	case f.nat.serves(r.URL.Path):
+		f.nat.serve(f.t, w, r)
+	case f.triggers.serves(r.URL.Path):
+		f.triggers.serve(f.t, w, r)
 	default:
 		f.replace.WriteString(w, fixture(f.t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
 	}
@@ -237,11 +252,17 @@ var suite = drivertest.Suite{
 		f := newFakeRouter(t)
 		f.rules.upnp = "80|console|UDP|192.168.1.70|3074|3074|3074|3074|Yes"
 		return drivertest.Fake{
-			Handler:      f,
-			Kind:         kind,
-			Expire:       func() { f.expired = true },
-			EndSession:   func() { f.session = 0 },
-			IgnoreWrites: func() { f.rules.ignore, f.leases.ignore, f.settings.ignore = true, true, true },
+			Handler:    f,
+			Kind:       kind,
+			Expire:     func() { f.expired = true },
+			EndSession: func() { f.session = 0 },
+			IgnoreWrites: func() {
+				f.rules.ignore = true
+				f.leases.ignore = true
+				f.settings.ignore = true
+				f.triggers.ignore = true
+				f.nat.ignore = true
+			},
 		}
 	},
 	Credentials: router.Credentials{Password: password},

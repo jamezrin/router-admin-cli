@@ -72,9 +72,13 @@ type NAT struct {
 
 	Forwards Lister[PortForward] `feature:"ports"`
 
+	SIPALG Reader[SIPALG] `feature:"nat sip-alg"`
+
 	Sessions Lister[ClientSessions] `feature:"traffic sessions"`
 
-	SIPALG Reader[SIPALG] `feature:"nat sip-alg"`
+	Settings Reader[NATSettings] `feature:"nat"`
+
+	Triggers Lister[PortTrigger] `feature:"ports triggers"`
 
 	UPnP Reader[UPnP] `feature:"upnp"`
 }

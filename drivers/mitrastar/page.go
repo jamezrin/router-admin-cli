@@ -183,6 +183,50 @@ func (p *page) floatVar(name string) float64 {
 	return f
 }
 
+var deleteClickRe = regexp.MustCompile(`^\s*deleteClick\((\d+)\)`)
+
+// tableRow is a row of a native table that can be edited.
+type tableRow struct {
+	// id is the argument of its delete button.
+	id    string
+	cells *goquery.Selection
+}
+
+func (r tableRow) text(cell int) string { return clean(r.cells.Eq(cell).Text()) }
+
+// tableRows returns the rows in s below the header, which must have a number of
+// cells.
+func (p *page) tableRows(s *goquery.Selection, cells int) []tableRow {
+	var out []tableRow
+	s.Find("tr:not(:has(.top_font))").Each(func(i int, tr *goquery.Selection) {
+		r := tableRow{cells: tr.ChildrenFiltered("td")}
+		if n := r.cells.Length(); n != cells {
+			p.fail("table row %d has %d cells instead of %d", i+1, n, cells)
+			return
+		}
+		tr.Find("[onclick]").Each(func(_ int, b *goquery.Selection) {
+			if m := deleteClickRe.FindStringSubmatch(b.AttrOr("onclick", "")); m != nil {
+				r.id = m[1]
+			}
+		})
+		if r.id == "" {
+			p.fail("table row %d has no delete button", i+1)
+			return
+		}
+		out = append(out, r)
+	})
+	return out
+}
+
+// activeIcon reports whether the icon in a cell shows an active item.
+func (p *page) activeIcon(cell *goquery.Selection) bool {
+	src, ok := cell.Find("img").Attr("src")
+	if !ok {
+		p.fail("status icon not found")
+	}
+	return iconOn(src)
+}
+
 // iconOn reports whether a status icon shows an active item.
 func iconOn(src string) bool { return strings.Contains(src, "active_on") }
 

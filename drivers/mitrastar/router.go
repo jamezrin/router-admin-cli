@@ -25,6 +25,8 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.NAT.Forwards = forwardEditor{d.writer("ports")}
 	r.NAT.SIPALG = newSIPALGSetting(d.writer("nat sip-alg"))
 	r.NAT.Sessions = router.ListerFunc[router.ClientSessions](d.sessions)
+	r.NAT.Settings = natSetting{d.writer("nat")}
+	r.NAT.Triggers = triggerEditor{d.writer("ports triggers")}
 	r.NAT.UPnP = newUPnPSetting(d.writer("upnp"))
 	r.Network.Clients = router.ListerFunc[router.Client](d.clients)
 	r.Network.LAN = router.ReaderFunc[router.LAN](d.lan)
@@ -52,7 +54,10 @@ func newRouter(d device, closer io.Closer) *router.Router {
 //
 //	router.ExtendSetting("gpon-password", "Password of the fibre network", gponPassword{d.writer("extra gpon-password")}),
 func (d device) extensions() []router.Extension {
-	return []router.Extension{}
+	return []router.Extension{
+		router.ExtendSetting("nat-full-feature", "Let connections use the NAT mode that follows nat-mappings", fullFeatureSetting{d.writer("extra nat-full-feature")}),
+		router.ExtendEditor("nat-mappings", "Fixed translations between local and public addresses", mappingEditor{d.writer("extra nat-mappings")}),
+	}
 }
 
 // device reads the pages of a router. Features are methods of device or, if
