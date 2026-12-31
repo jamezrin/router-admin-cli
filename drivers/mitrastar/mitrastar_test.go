@@ -129,6 +129,31 @@ func TestWiFi(t *testing.T) {
 	equal(t, stations[3], router.Station{MAC: "02:00:00:00:00:21", IP: ip("192.168.1.151"), SSID: "HomeNet", Band: router.Band5, RateMbps: 433, RSSIDBm: -51})
 }
 
+// Data from several pages must not lose the part of a page that changed alone.
+func TestOneChangedPageFails(t *testing.T) {
+	for page, read := range map[string]func(context.Context, *router.Router) error{
+		"traffic_wan_frame2.cgi": readTraffic,
+		"traffic_lan_frame.cgi":  readTraffic,
+		"wlan_moreAP.cgi":        readNetworks,
+		"wlan5_moreAP.cgi":       readNetworks,
+	} {
+		err := read(t.Context(), saved(t, map[string]string{page: "<html></html>"}))
+		if err == nil || !strings.Contains(err.Error(), page) {
+			t.Errorf("%s: got %v, want an error about the page", page, err)
+		}
+	}
+}
+
+func readTraffic(ctx context.Context, r *router.Router) error {
+	_, err := r.Network.Traffic.List(ctx)
+	return err
+}
+
+func readNetworks(ctx context.Context, r *router.Router) error {
+	_, err := r.WiFi.Networks.List(ctx)
+	return err
+}
+
 // fakeRouter imitates the login protocol and serves the saved pages.
 type fakeRouter struct {
 	t       testing.TB
