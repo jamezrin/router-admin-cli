@@ -39,13 +39,19 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.NAT.Triggers = triggerEditor{d.writer("ports triggers")}
 	r.NAT.UPnP = newUPnPSetting(d.writer("upnp"))
 	r.Network.Clients = router.ListerFunc[router.Client](d.clients)
+	r.Network.DDNS = ddnsSetting{d.writer("ddns")}
+	r.Network.DDNSStatus = router.ReaderFunc[router.DynamicDNSStatus](d.ddnsStatus)
 	r.Network.LAN = router.ReaderFunc[router.LAN](d.lan)
 	r.Network.Leases = leaseEditor{d.writer("leases")}
 	r.Network.Routes = router.ListerFunc[router.Route](d.routes)
 	r.Network.StaticDHCP = staticDHCPSwitch{d.writer("leases switch")}
 	r.Network.StaticRoutes = newStaticRouteEditor(d.writer("routes static"))
 	r.Network.Traffic = router.ListerFunc[router.Traffic](d.traffic)
+	r.Network.Tunnel = tunnelSetting{d.writer("wan tunnel")}
+	r.Network.TunnelStatus = router.ReaderFunc[router.TunnelStatus](d.tunnelStatus)
 	r.Network.WAN = router.ListerFunc[router.WAN](d.wan)
+	r.Network.WANConnections = wanEditor{d.writer("wan show")}
+	r.Network.WANReconnect = wanReconnect{d.writer("wan reconnect")}
 	r.QoS.Classes = classEditor{dialogEditor[router.QoSClass]{d.writer("qos classes"), qosClasses}}
 	r.QoS.Queues = dialogEditor[router.QoSQueue]{d.writer("qos queues"), qosQueues}
 	r.QoS.Scheduler = qosScheduler{d.writer("qos scheduler")}
@@ -95,10 +101,12 @@ func newRouter(d device, closer io.Closer) *router.Router {
 // per line. The profile of a model says which ones it has.
 func (d device) extensions() []router.Extension {
 	return []router.Extension{
+		router.ExtendSetting("connection-mode", "Whether the router shares one Internet connection or hands it to a single computer", connectionMode{d.writer("extra connection-mode")}),
 		router.ExtendEditor("dns-routes", "Domains whose traffic uses a given internet connection", dialogEditor[dnsRoute]{d.writer("extra dns-routes"), dnsRoutes}),
 		router.ExtendSetting("gpon-password", "Password that identifies the router on the fibre network", newGPONSetting(d.writer("extra gpon-password"))),
 		router.ExtendSetting("nat-full-feature", "Let connections use the NAT mode that follows nat-mappings", fullFeatureSetting{d.writer("extra nat-full-feature")}),
 		router.ExtendEditor("nat-mappings", "Fixed translations between local and public addresses", mappingEditor{d.writer("extra nat-mappings")}),
+		router.ExtendSetting("pppoe-passthrough", "Let devices open their own PPPoE connections to the operator", pppoePassthrough{d.writer("extra pppoe-passthrough")}),
 		router.ExtendSetting("snmp", "Communities, traps and SNMPv3 user", snmpSetting{d.writer("extra snmp")}),
 	}
 }

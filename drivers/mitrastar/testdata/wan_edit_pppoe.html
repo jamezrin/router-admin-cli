@@ -1,0 +1,97 @@
+<html><head><script>
+var wan_encap = "PPPoE";
+var wan_mtu = "1492";
+var wan_mru = "1492";
+var wan_ipver = "IPv4/IPv6";
+</script></head><body><form>
+<input type="checkbox" name="RN_Active" value="checkbox" checked>
+<input type="hidden" id="RN_Active_H" name="RN_Active_H" value="1">
+<input type="text" id="RN_Name" name="RN_Name" value="Internet">
+<select id="RN_Mode_Text" name="RN_Mode"><option value="0"></option><option value="1"></option></select>
+<input type="hidden" id="RN_ModeFlag" name="RN_ModeFlag">
+<input type="hidden" name="RN_EncapFlag">
+<select id="RN_EncapMode_R" name="RN_EncapMode_R"><option value="0">IPoE</option><option value="1" selected>PPPoE</option></select>
+<input type="text" id="RN_UserName" name="RN_UserName" value="user@example">
+<input type="password" id="RN_Password" name="RN_Password" value="made-up">
+<input type="text" id="RN_ServiceName" name="RN_ServiceName" value="">
+<select id="ipVerRadio_Text" NAME="ipVerRadio"><option value="0"></option><option value="1" selected></option><option value="2"></option></select>
+<INPUT TYPE="HIDDEN" id="ipv6Flag" NAME="ipv6Flag" VALUE="0">
+<select id="RN_PPPAuth" name="RN_PPPAuth"><option value="AUTO" selected>AUTO</option><option value="CHAP">CHAP</option><option value="PAP">PAP</option></select>
+<input type="checkbox" name="Enable_VLAN" value="checkbox" checked>
+<input type="hidden" id="VLANEnableFlag" name="VLANEnableFlag" value="0">
+<input type="text" id="Wan_Priority" name="Wan_Priority" value="1">
+<input type="text" id="Wan_VID" name="Wan_VID" value="6">
+<input type="checkbox" name="RN_Default_WAN" value="checkbox" checked>
+<input type="hidden" id="RN_Default_WAN_H" name="RN_Default_WAN_H" value="1">
+<input type="hidden" name="wanRnIPModeFlag">
+<input type="radio" name="RN_IP" id="IPAddress_Auto" value="1" checked>
+<input type="hidden" id="RN_IPbtn" name="RN_IPbtn" value="1">
+<input type="radio" id="IPAddress_Static" name="RN_IP" value="0">
+<input type="text" id="RN_IPAddr" name="RN_IPAddr" value="203.0.113.1">
+<input type="text" name="RN_Subnet" value="255.255.255.255">
+<input type="text" name="RN_Gateway" Value="203.0.113.5">
+<input type="hidden" name="wanRnDNSModeFlag">
+<input type="radio" name="RN_DNS" id="dnsv4Auto" value="1">
+<input type="hidden" id="RN_DNSbtn" name="RN_DNSbtn" value="1">
+<input type="radio" name="RN_DNS" id="dnsv4Static" value="0" checked>
+<input type="text" id="RN_PrimaryDns" name="RN_PrimaryDns" value="203.0.113.6">
+<input type="text" id="RN_SecondaryDns" name="RN_SecondaryDns" value="203.0.113.7">
+<INPUT TYPE="RADIO" NAME="option77TypeRadio" VALUE="0" />
+<INPUT TYPE="RADIO" NAME="option77TypeRadio" VALUE="1" />
+<INPUT TYPE="TEXT" NAME="option77value" VALUE="" />
+<input type="checkbox" name="RN_IPv6Default_WAN" value="checkbox" checked>
+<input type="hidden" id="RN_IPv6Default_WAN_H" name="RN_IPv6Default_WAN_H" value="1">
+<input type="radio" id="Ipv6DyStRadio_Dy" name="Ipv6DyStRadio" value="0" checked>
+<input type="radio" id="Ipv6DyStRadio_St" name="Ipv6DyStRadio" value="1">
+<INPUT TYPE="RADIO" id="DHCPv6_DHCP" NAME="DynIPv6EnableRadio" VALUE="1">
+<INPUT TYPE="RADIO" id="DHCPv6_SLAAC" NAME="DynIPv6EnableRadio" VALUE="0">
+<INPUT TYPE="RADIO" id="PPPIPv6ModeRadio_DHCP" NAME="PPPIPv6ModeRadio" VALUE="1">
+<INPUT TYPE="RADIO" id="PPPIPv6ModeRadio_SLAAC" NAME="PPPIPv6ModeRadio" VALUE="0" checked>
+<INPUT TYPE="RADIO" id="PPPIPv6PDRadio_Enable" NAME="PPPIPv6PDRadio" VALUE="Yes" checked>
+<INPUT TYPE="RADIO" id="PPPIPv6PDRadio_Disable" NAME="PPPIPv6PDRadio" VALUE="No">
+<INPUT TYPE="TEXT" NAME="wan_IPv6Addr" VALUE="::">
+<INPUT TYPE="TEXT" NAME="wan_IPv6Prefix" VALUE="0">
+<INPUT TYPE="TEXT" NAME="wan_IPv6DefGw" VALUE="::">
+<INPUT TYPE="TEXT" NAME="wan_IPv6DNS1" VALUE="::"onblur="getIPv6AddressCheck(this.value)">
+<INPUT TYPE="TEXT" NAME="wan_IPv6DNS2" VALUE="::"onblur="getIPv6AddressCheck(this.value)">
+<input id="RN_ConnNail_KeepAlive" name="RN_ConnNail" type="radio" value="Connect_Keep_Alive" checked>
+<input id="RN_ConnNail_Demand" name="RN_ConnNail" type="radio" value="Connect_on_Demand">
+<input type="text" name="RN_TimeOut" value="0">
+<input type="radio" id="RN_SelNATMode_None" name="RN_SelNATMode" value="Disabled">
+<input type="radio" id="RN_SelNATMode_SUA" name="RN_SelNATMode" value="Enable" checked>
+<input type="radio" id="RN_SelNATMode_FullNAT" name="RN_SelNATMode" value="FullNAT">
+<SELECT NAME="FullSetIndex" id="FullSetIndex"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></SELECT>
+<SELECT NAME="NATTypeSetIndex" id="NATTypeSetIndex"><option value="0" selected>Symmetric</option><option value="1">Port Restricted Cone</option><option value="2">Address Restricted Cone</option><option value="3">Full Cone</option></SELECT>
+<select id="RN_RIPDirection_Text" name="RN_RIPDirection"><option value="None">None </option><option value="Both">Both </option><option value="IN Only" selected>IN Only </option><option value="OUT Only"> OUT Only </option></select>
+<select id="RN_RIPVersion" name="RN_RIPVersion"><option value="RIPv1">RIP1</option><option value="RIPv2" selected>RIP2-B/RIP2-M</option></select>
+<select id="RN_Multicast_Text" name="RN_Multicast"><option value="No" selected>None</option><option value="IGMPv2">IGMP v2 only</option><option value="IGMPv3">IGMP v2/IGMP v3</option></select>
+<input type="text" id="RN_MVLAN" name="RN_MVLAN" value="0">
+<select id="RN_MLDproxy_Text" name="RN_MLDproxy"><option value="No"></option><option value="MLDv1">MLD v1</option><option value="MLDv2">MLD v2</option></select>
+<select name="RN_QoS"><option value="ubr">UBR With PCR </option><option value="cbr">CBR </option><option value="rt-vbr">Realtime VBR </option><option value="nrt-vbr">Non Realtime VBR </option></select>
+<INPUT TYPE="TEXT" NAME="RN_PeakRate" id="RN_PeakRate" VALUE="">
+<INPUT TYPE="TEXT" NAME="RN_SustainRate" id="RN_SustainRate" VALUE="">
+<INPUT TYPE="TEXT" NAME="RN_BurstSize" id="RN_BurstSize" VALUE="">
+<SELECT id="WAN_PPP_PASS_Text" NAME="WAN_PPP_PASS"><option value="No" selected>No </option><option value="Yes">Yes </option></SELECT>
+<input type="text" id="RN_MTU" name="RN_MTU">
+<input type="text" id="RN_MRU" name="RN_MRU" value="1492">
+<input type="text" id="DHCP_VendorClass" name="DHCP_VendorClass" value="">
+<input type="hidden" name="RN_AdvformSaveFlag" value="2">
+<input type="hidden" name="wanAdvFlag" value="0">
+<input type="hidden" name="RN_WANGPONformSaveFlag" value="0">
+<input type="hidden" id="Proxy_version" name="Proxy_version">
+<input type="hidden" name="wanTypeFlag" value="No">
+<input type="hidden" name="PageLockValue">
+<input type="hidden" name="PvcIndexValue">
+<input type="hidden" name="GPONIndex">
+<input type="hidden" name="wan_pvc" value="8">
+<INPUT type="HIDDEN" name="wan_PPPGetIP" value="">
+<input type="hidden" name="wan_ENCAP" value="">
+<input type="hidden" name="RADVDEnable" value="">
+<INPUT type="HIDDEN" name="wanTypeRadio" value="">
+<input type="HIDDEN" name="wan_QOS" value="ubr">
+<input type="HIDDEN" name="wan_PCR" value="0">
+<input type="HIDDEN" name="wan_SCR" value="0">
+<input type="HIDDEN" name="wan_MBS" value="0">
+<input type="hidden" name="TransModeValue" value="GPON">
+<input type="hidden" name="TypeValue" value="GPON">
+</form></body></html>

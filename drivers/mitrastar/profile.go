@@ -36,10 +36,12 @@ var gpt2742gx4x5v6 = profile{
 		},
 	},
 	extensions: []string{
+		"connection-mode",
 		"dns-routes",
 		"gpon-password",
 		"nat-full-feature",
 		"nat-mappings",
+		"pppoe-passthrough",
 		"snmp",
 	},
 	ethernetPorts: 4,

@@ -80,6 +80,9 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `detect` | Router model, without logging in |
 | `status` | Firmware, uptime, load, fibre levels, Ethernet ports |
 | `wan`, `lan` | Internet connections; LAN and DHCP settings |
+| `wan show <name>` | One connection in detail: VLAN, MTU, DNS, PPPoE user |
+| `wan tunnel`, `wan tunnel status` | Tunnel between IPv4 and IPv6 |
+| `ddns`, `ddns status` | Dynamic DNS, and its last update |
 | `clients`, `leases` | Devices on the network; static DHCP leases |
 | `traffic`, `traffic sessions` | Bytes per interface; open NAT sessions per device |
 | `routes` | Active routes |
@@ -234,6 +237,22 @@ command to confirm, or give it with `--confirm`.
 
 This program does not upgrade the firmware: MitraStar routers do not say whether
 a file is for their model, and a wrong one could leave them useless.
+
+### Changing the Internet connection
+
+| Command | Does |
+|---|---|
+| `wan reconnect [name]` | Restarts the connection, for example to get another address |
+| `wan edit <name>` | Changes only the fields you give (`--vlan`, `--priority`, `--mtu`, `--mru`, `--nat`, `--ip-version`, `--dns`, `--user`, `--ppp-password`) |
+| `wan enable <name>`, `wan disable <name>` | Turns a connection on or off |
+| `wan tunnel set` | Configures the tunnel (`--type`, `--name`, `--prefix`, `--ipv4-mask-len`, `--relay`, `--remote`) |
+| `wan tunnel on`, `wan tunnel off` | Turns it on or off |
+| `ddns set` | Configures dynamic DNS (`--provider`, `--hostname`, `--user`, `--ddns-password`, `--interface`, `--ipv6`) |
+| `ddns on`, `ddns off` | Turns it on or off |
+
+A wrong value in `wan edit` cuts the Internet, the phone or the TV until you undo
+it. You can still reach the router from your network. Save a backup of its
+settings and the output of `wan show` first.
 
 ### Extra features
 
