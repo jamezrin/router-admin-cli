@@ -1,6 +1,7 @@
 package openwrt
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -15,6 +16,9 @@ import (
 
 var hostNameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
 
+// ignoreDevice is the address of a device that the router must not answer.
+const ignoreDevice = "ignore"
+
 // lease is a static lease and its section.
 type lease struct {
 	router.StaticLease
@@ -22,7 +26,8 @@ type lease struct {
 }
 
 // leases reads the known hosts of the DHCP server. Some may have several MAC
-// addresses, which are separated by spaces, or no MAC or IPv4 address.
+// addresses, which are separated by spaces, a DUID or only a name, and no IPv4
+// address.
 func (d device) leases(ctx context.Context) ([]lease, error) {
 	sections, err := d.sections(ctx, "dhcp", "host")
 	if err != nil {
@@ -31,8 +36,9 @@ func (d device) leases(ctx context.Context) ([]lease, error) {
 	var out []lease
 	for _, s := range sections {
 		l := router.StaticLease{ID: s.name, Name: s.get("name"), Enabled: s.on("enable", true),
-			MAC: strings.ToLower(strings.Join(s.options["mac"].words(), " "))}
-		if v := s.get("ip"); v != "" && v != "ignore" { // "ignore" is not to answer the device
+			MAC:  strings.ToLower(strings.Join(s.options["mac"].words(), " ")),
+			DUID: strings.ToLower(strings.Join(s.options["duid"].words(), " "))}
+		if v := s.get("ip"); v != "" && v != ignoreDevice {
 			if l.IP, err = netip.ParseAddr(v); err != nil {
 				return nil, fmt.Errorf("static lease %s: %q is not an address", s.name, v)
 			}
@@ -117,8 +123,9 @@ func leaseOptions(old lease, a router.StaticLease, n network) (map[string]any, e
 	isNew := old.ID == ""
 	if isNew {
 		old.Enabled = true // the default
-	} else if (a.MAC != old.MAC || a.IP != old.IP) && (len(old.section.options["mac"].words()) != 1 || !old.IP.IsValid()) {
-		return nil, errors.New("this lease does not have exactly one MAC and one IPv4 address, so it can only be turned on or off, or removed")
+	}
+	if a.DUID != old.DUID {
+		return nil, errors.New("the DUID of a lease cannot be changed")
 	}
 	if a.Name != old.Name {
 		if !hostNameRe.MatchString(a.Name) {
@@ -127,6 +134,10 @@ func leaseOptions(old lease, a router.StaticLease, n network) (map[string]any, e
 		v["name"] = a.Name
 	}
 	if a.MAC != old.MAC || isNew {
+		// Another MAC would leave the rest of what identifies the old device.
+		if !isNew && (len(strings.Fields(old.MAC)) != 1 || old.DUID != "") {
+			return nil, errors.New("this lease does not identify its device by a single MAC address, so that cannot be changed: remove it and add another")
+		}
 		hw, err := net.ParseMAC(a.MAC)
 		if err != nil || len(hw) != 6 || hw[0]&1 != 0 {
 			return nil, fmt.Errorf("%q is not the MAC address of a device", a.MAC)
@@ -138,6 +149,9 @@ func leaseOptions(old lease, a router.StaticLease, n network) (map[string]any, e
 		}
 	}
 	if a.IP != old.IP || isNew {
+		if old.section.get("ip") == ignoreDevice {
+			return nil, errors.New("this lease makes the router ignore the device, so it cannot have an address: remove it and add another")
+		}
 		if !a.IP.Is4() {
 			return nil, errors.New("the address must be an IPv4 address")
 		}
@@ -167,11 +181,11 @@ func checkUnique(others []lease, old, a router.StaticLease) error {
 			continue
 		}
 		if a.IP.IsValid() && o.IP == a.IP {
-			return fmt.Errorf("%s is already reserved for %s", a.IP, o.MAC)
+			return fmt.Errorf("%s is already reserved for %s", a.IP, cmp.Or(o.MAC, o.DUID, o.Name))
 		}
 		for _, mac := range strings.Fields(a.MAC) {
 			if slices.Contains(strings.Fields(o.MAC), mac) {
-				return fmt.Errorf("%s already has a lease, for %s", mac, o.IP)
+				return fmt.Errorf("%s already has a lease: %s", mac, o.ID)
 			}
 		}
 	}

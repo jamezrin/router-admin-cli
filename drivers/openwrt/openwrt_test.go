@@ -95,14 +95,14 @@ func TestNetwork(t *testing.T) {
 		{Name: "wan", Enabled: true, Up: &yes, Encapsulation: "dhcp", NAT: true, IP: ip("203.0.113.15")},
 		{Name: "wan6", Enabled: true, Up: &yes, Encapsulation: "dhcpv6", IPv6: []netip.Addr{ip("2001:db8::15")}},
 	})
-	lan := router.LAN{IP: ip("192.168.1.1"), Netmask: ip("255.255.255.0"), DHCP: true,
+	lan := router.LAN{Name: "lan", IP: ip("192.168.1.1"), Netmask: ip("255.255.255.0"), DHCP: true,
 		PoolStart: ip("192.168.1.100"), PoolEnd: ip("192.168.1.249")}
 	equal(t, get(t, r.Network.LAN), lan)
 	f.section("dhcp", "lan")["dhcp_option"] = []any{"6,192.0.2.1,192.0.2.2", "3,192.168.1.1"}
 	lan.DNS = []netip.Addr{ip("192.0.2.1"), ip("192.0.2.2")}
 	equal(t, get(t, r.Network.LAN), lan)
 	f.section("dhcp", "lan")["ignore"] = "1"
-	equal(t, get(t, r.Network.LAN), router.LAN{IP: ip("192.168.1.1"), Netmask: ip("255.255.255.0")})
+	equal(t, get(t, r.Network.LAN), router.LAN{Name: "lan", IP: ip("192.168.1.1"), Netmask: ip("255.255.255.0")})
 
 	// Not the router itself, nor what is on the operator's side.
 	equal(t, list(t, r.Network.Clients), []router.Client{
@@ -204,5 +204,37 @@ func TestMissingService(t *testing.T) {
 	f.missing = "luci-rpc"
 	if _, err := open(t, f).Network.Traffic.List(context.Background()); !errors.Is(err, router.ErrUnsupported) {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestSeveralLANs(t *testing.T) {
+	f := newFakeRouter(t)
+	network := func(name, proto, address string, mask int) any {
+		return map[string]any{"interface": name, "up": true, "proto": proto,
+			"ipv4-address": []any{map[string]any{"address": address, "mask": mask}}}
+	}
+	guest, lan := network("guest", "static", "192.168.3.1", 24), network("lan", "static", "192.168.1.1", 24)
+	others := []any{
+		network("loopback", "static", "127.0.0.1", 8),
+		network("wan", "static", "203.0.113.15", 24),
+		network("vpn", "wireguard", "10.9.0.1", 24),
+		map[string]any{"interface": "iot", "proto": "static"}, // down
+	}
+	f.saved["dhcp"] = append(f.saved["dhcp"], options{".type": "dhcp", ".name": "guest", "interface": "guest", "start": "10", "limit": "5"})
+	wantGuest := router.LAN{Name: "guest", IP: ip("192.168.3.1"), Netmask: ip("255.255.255.0"), DHCP: true,
+		PoolStart: ip("192.168.3.10"), PoolEnd: ip("192.168.3.14")}
+	want := router.LAN{Name: "lan", IP: ip("192.168.1.1"), Netmask: ip("255.255.255.0"), DHCP: true,
+		PoolStart: ip("192.168.1.100"), PoolEnd: ip("192.168.1.249"), Others: []router.LAN{wantGuest}}
+	r := open(t, f)
+	answer := func(ifaces ...any) {
+		f.replace["network.interface dump"] = map[string]any{"interface": append(ifaces, others...)}
+	}
+	answer(guest, lan)
+	equal(t, get(t, r.Network.LAN), want)
+	answer(guest) // the user chose other names
+	equal(t, get(t, r.Network.LAN), wantGuest)
+	answer()
+	if _, err := r.Network.LAN.Get(t.Context()); err == nil {
+		t.Error("no error without local networks")
 	}
 }

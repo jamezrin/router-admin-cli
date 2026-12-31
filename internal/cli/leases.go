@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
 	"net"
 	"net/netip"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -15,9 +17,19 @@ import (
 var leaseKind = kind[router.StaticLease]{
 	noun: "lease",
 	pick: pickLeases,
-	keys: func(l router.StaticLease) []string { return []string{l.ID, l.Name, l.MAC, l.IP.String()} },
+	keys: func(l router.StaticLease) []string {
+		keys := append([]string{l.ID, l.Name, l.DUID}, strings.Fields(l.MAC)...)
+		if l.IP.IsValid() {
+			keys = append(keys, l.IP.String())
+		}
+		return keys
+	},
 	describe: func(l router.StaticLease) string {
-		return fmt.Sprintf("%s always gets %s, %s", l.MAC, l.IP, enabledText(l.Enabled))
+		gets := "has no reserved address"
+		if l.IP.IsValid() {
+			gets = "always gets " + l.IP.String()
+		}
+		return fmt.Sprintf("%s %s, %s", cmp.Or(l.MAC, l.DUID, l.Name), gets, enabledText(l.Enabled))
 	},
 	after: warnStaticDHCPOff,
 }
@@ -53,12 +65,12 @@ func (a *app) leasesCmd() *cobra.Command {
 
 func leaseTable(v []router.StaticLease) [][]string {
 	rows := [][]string{{"ID", "MAC", "IP", "ENABLED"}}
-	names := make([]string, len(v))
+	names, duids := make([]string, len(v)), make([]string, len(v))
 	for i, l := range v {
-		names[i] = l.Name
-		rows = append(rows, []string{l.ID, l.MAC, addr(l.IP), yesNo(l.Enabled)})
+		names[i], duids[i] = l.Name, l.DUID
+		rows = append(rows, []string{l.ID, dash(l.MAC), addr(l.IP), yesNo(l.Enabled)})
 	}
-	return withColumn(rows, "NAME", names)
+	return withColumn(withColumn(rows, "NAME", names), "DUID", duids)
 }
 
 type leaseFlags struct{ mac, ip string }

@@ -141,3 +141,24 @@ func TestReadOnlyLeases(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestUnusualLeases(t *testing.T) {
+	d := &fakeDriver{leases: &fakeLeases{items: []router.StaticLease{
+		{ID: "1", MAC: "02:00:00:00:00:01 02:00:00:00:00:02", IP: netip.MustParseAddr("192.168.1.5"), Enabled: true},
+		{ID: "2", DUID: "0001ab", Enabled: true},
+		{ID: "3", Name: "tv", Enabled: true},
+	}}}
+	out, err := runOn(t, d, "leases")
+	if err != nil || !strings.Contains(out, "DUID") || !strings.Contains(out, "0001ab") {
+		t.Errorf("got %q, %v", out, err)
+	}
+	for key, want := range map[string]string{
+		"02:00:00:00:00:02": "always gets 192.168.1.5, disabled",
+		"0001ab":            "0001ab has no reserved address, disabled",
+		"tv":                "tv has no reserved address, disabled",
+	} {
+		if out, err := runOn(t, d, "leases", "disable", key, "--dry-run"); err != nil || !strings.Contains(out, want) {
+			t.Errorf("%s: got %q, %v, want %q", key, out, err, want)
+		}
+	}
+}

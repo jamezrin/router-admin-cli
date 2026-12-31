@@ -253,9 +253,12 @@ router's DHCP range, or for OpenWrt in its network. MitraStar routers hold up to
   in the configuration files are not: OpenWrt drops them on any change, as with
   LuCI.
 - `ports` shows in `RESTRICTION` what else limits a rule. It cannot be changed.
-- A lease with several MAC addresses, or without an IPv4 address, can only be
-  turned on or off, or removed.
-- `lan` shows the network called `lan`.
+- `leases` also shows those with several MAC addresses, with a DUID, only for a
+  name or without an address. Their `--ip` can be changed, but `--mac` only if a
+  single MAC address identifies the device.
+- `lan` shows the network called `lan` first, and then the other local ones that
+  are up and have a static address, such as one for guests. With `--json` they are
+  in `others`.
 - OpenWrt does not let programs log out: it ends their session after five idle
   minutes.
 - At `http://`, as in LuCI, the password travels unencrypted. With the package
