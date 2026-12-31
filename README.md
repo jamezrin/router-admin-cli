@@ -2,4 +2,60 @@
 
 # router-admin-cli
 
-Created in [T3 Code](https://t3.codes).
+Read your home router's admin panel from the terminal.
+
+```console
+$ router-admin detect
+Vendor  MitraStar
+Model   GPT-2742GX4X5 v6
+Driver  mitrastar
+Tested  yes
+```
+
+This version is **read-only**: it logs in, reads and logs out.
+
+## Supported routers
+
+| Router | Sold as | Tested firmware |
+|---|---|---|
+| MitraStar GPT-2742GX4X5 v6 | Movistar Router Smart WiFi 6 Go | `GL_g2.5_100XNT0b23` |
+
+Other MitraStar HGU models may be detected, but are untested.
+
+## Usage
+
+```sh
+go install ./cmd/router-admin
+```
+
+| Command | Shows |
+|---|---|
+| `detect` | Router model, without logging in |
+| `status` | Firmware, uptime, load, fibre levels, Ethernet ports |
+| `wan`, `lan` | Internet connections; LAN and DHCP settings |
+| `clients`, `leases` | Devices on the network; static DHCP leases |
+| `traffic` | Bytes per interface |
+| `ports` | Port forwarding rules |
+| `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, never the keys |
+
+Add `--json` for scripts:
+
+```sh
+router-admin wifi stations --json | jq '.[] | select(.rssi_dbm < -70)'
+```
+
+The router is `192.168.1.1` unless you set `--host` or `ROUTER_HOST`. The
+password comes from `--password-file`, `ROUTER_PASSWORD` or a prompt. A rejected
+password is never retried.
+
+## Adding a router
+
+- `router/` defines the features and data types, with no knowledge of any model.
+- `drivers/<family>/` implements them for routers that share a protocol. Leave a
+  feature nil if the router lacks it. A family is not an ISP: Movistar's Askey
+  and MitraStar routers have nothing in common.
+- `cmd/router-admin` lists the drivers.
+
+Drivers must return an error when a page no longer looks as expected, rather
+than empty data. Test them against saved pages in `testdata/`, and replace every
+name, address, serial number and key before committing one.

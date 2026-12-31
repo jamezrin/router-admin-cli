@@ -1,0 +1,172 @@
+package mitrastar
+
+import (
+	"fmt"
+	"net/netip"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/PuerkitoBio/goquery"
+)
+
+// page reads values from one HTML page. It keeps the first error, so a feature
+// can read every field and check err once. A missing value is an error rather
+// than a silent zero: it usually means the firmware changed the page.
+type page struct {
+	name string
+	raw  string
+	doc  *goquery.Document
+	err  error
+}
+
+func parsePage(name, html string) (*page, error) {
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(html))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	return &page{name: name, raw: html, doc: doc}, nil
+}
+
+func (p *page) fail(format string, args ...any) {
+	if p.err == nil {
+		p.err = fmt.Errorf("%s: %s (the firmware may have changed)", p.name, fmt.Sprintf(format, args...))
+	}
+}
+
+// byID returns the first match: some pages repeat an id.
+func (p *page) byID(id string) *goquery.Selection { return p.doc.Find("#" + id).First() }
+
+func (p *page) has(id string) bool { return p.byID(id).Length() > 0 }
+
+func (p *page) optional(id string) string { return clean(p.byID(id).Text()) }
+
+func (p *page) text(id string) string {
+	if !p.has(id) {
+		p.fail("%s not found", id)
+	}
+	return p.optional(id)
+}
+
+func (p *page) attr(id, name string) string {
+	v, ok := p.byID(id).Attr(name)
+	if !ok {
+		p.fail("%s has no %s", id, name)
+	}
+	return v
+}
+
+func (p *page) checked(id string) bool {
+	if !p.has(id) {
+		p.fail("%s not found", id)
+	}
+	_, ok := p.byID(id).Attr("checked")
+	return ok
+}
+
+func (p *page) int(id string) int64 {
+	s := p.text(id)
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		p.fail("%s is not a number", id)
+	}
+	return n
+}
+
+func (p *page) uint(id string) uint64 {
+	n, err := strconv.ParseUint(p.text(id), 10, 64)
+	if err != nil {
+		p.fail("%s is not a number", id)
+	}
+	return n
+}
+
+func (p *page) atoi(what, s string) int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		p.fail("%s is not a number", what)
+	}
+	return n
+}
+
+func (p *page) port(s string) uint16 {
+	n, err := strconv.ParseUint(s, 10, 16)
+	if err != nil {
+		p.fail("invalid port in rule")
+	}
+	return uint16(n)
+}
+
+func (p *page) addr(what, s string) netip.Addr {
+	a, err := netip.ParseAddr(s)
+	if err != nil {
+		p.fail("%s is not an IP address", what)
+	}
+	return a
+}
+
+// percent reads values such as "08%", or nil if the page has none.
+func (p *page) percent(id string) *int {
+	n, err := strconv.Atoi(strings.TrimSpace(strings.TrimSuffix(p.optional(id), "%")))
+	if err != nil {
+		return nil
+	}
+	return &n
+}
+
+// find returns the first group of re in the page source.
+func (p *page) find(re *regexp.Regexp, what string) string {
+	m := re.FindStringSubmatch(p.raw)
+	if m == nil {
+		p.fail("%s not found", what)
+		return ""
+	}
+	return m[1]
+}
+
+// jsVar returns a string that the page assigns to a JavaScript variable.
+func (p *page) jsVar(name string) string {
+	re := regexp.MustCompile(`(?m)(?:^|[\s;])` + regexp.QuoteMeta(name) + `\s*=\s*(?:'([^'\n]*)'|"([^"\n]*)")`)
+	m := re.FindStringSubmatch(p.raw)
+	if m == nil {
+		p.fail("%s not found", name)
+		return ""
+	}
+	return m[1] + m[2]
+}
+
+func (p *page) floatVar(name string) float64 {
+	f, err := strconv.ParseFloat(strings.TrimSpace(p.jsVar(name)), 64)
+	if err != nil {
+		p.fail("%s is not a number", name)
+	}
+	return f
+}
+
+// clean collapses whitespace, including the non-breaking spaces of the pages.
+func clean(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+func mac(s string) string { return strings.ToLower(s) }
+
+// optionalAddr returns the zero Addr for blanks and the unspecified address,
+// which the router shows when an interface has none.
+func optionalAddr(s string) netip.Addr {
+	a, err := netip.ParseAddr(s)
+	if err != nil || a.IsUnspecified() {
+		return netip.Addr{}
+	}
+	return a
+}
+
+var uptimeRe = regexp.MustCompile(`(\d+)\s*(day|hour|minute|second)`)
+
+// parseUptime reads "8 days: 13 hours: 27 minutes: 42 seconds".
+func parseUptime(s string) int64 {
+	unit := map[string]int64{"day": 86400, "hour": 3600, "minute": 60, "second": 1}
+	var total int64
+	for _, m := range uptimeRe.FindAllStringSubmatch(s, -1) {
+		n, _ := strconv.ParseInt(m[1], 10, 64)
+		total += n * unit[m[2]]
+	}
+	return total
+}
