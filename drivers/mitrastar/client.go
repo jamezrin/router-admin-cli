@@ -63,39 +63,57 @@ func newClient(baseURL string) (*client, error) {
 }
 
 func (c *client) do(ctx context.Context, method, path string, form url.Values) (string, error) {
-	ref, err := url.Parse(path)
+	var (
+		body        io.Reader
+		contentType string
+	)
+	if form != nil {
+		body, contentType = strings.NewReader(form.Encode()), "application/x-www-form-urlencoded"
+	}
+	return c.doBody(ctx, method, path, contentType, body)
+}
+
+// doBody is do for any type of body.
+func (c *client) doBody(ctx context.Context, method, path, contentType string, body io.Reader) (string, error) {
+	resp, err := c.send(ctx, method, path, contentType, body)
 	if err != nil {
 		return "", err
-	}
-	var body io.Reader
-	if form != nil {
-		body = strings.NewReader(form.Encode())
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base.ResolveReference(ref).String(), body)
-	if err != nil {
-		return "", err
-	}
-	// The router answers 403 to requests without a local referer.
-	req.Header.Set("Referer", c.base.ResolveReference(&url.URL{Path: "/"}).String())
-	if form != nil {
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return "", interrupted(method, err)
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxPageSize))
 	if err != nil {
 		return "", interrupted(method, fmt.Errorf("%s: %w", path, err))
 	}
-	switch {
-	case resp.StatusCode >= 300 && resp.StatusCode < 400:
-		return "", errExpired
-	case resp.StatusCode != http.StatusOK:
-		return "", fmt.Errorf("%w: %s: %s", errStatus, path, resp.Status)
-	}
 	return toUTF8(b), nil
+}
+
+// send returns a successful response, whose body the caller must close.
+func (c *client) send(ctx context.Context, method, path, contentType string, body io.Reader) (*http.Response, error) {
+	ref, err := url.Parse(path)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.base.ResolveReference(ref).String(), body)
+	if err != nil {
+		return nil, err
+	}
+	// The router answers 403 to requests without a local referer.
+	req.Header.Set("Referer", c.base.ResolveReference(&url.URL{Path: "/"}).String())
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, interrupted(method, err)
+	}
+	if resp.StatusCode == http.StatusOK {
+		return resp, nil
+	}
+	resp.Body.Close()
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return nil, errExpired
+	}
+	return nil, fmt.Errorf("%w: %s: %s", errStatus, path, resp.Status)
 }
 
 // interrupted marks an error after which the router may have applied a write,

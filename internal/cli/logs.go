@@ -40,6 +40,7 @@ func (a *app) logsCmd() *cobra.Command {
 		}
 		return nil
 	}
+	cmd.AddCommand(a.logActionCmds()...)
 	return cmd
 }
 

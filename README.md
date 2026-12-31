@@ -97,9 +97,13 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `firewall`, `firewall policies`, `firewall dos` | Firewall, what it does by default, protection against floods |
 | `firewall filters` | Devices blocked or allowed by MAC address |
 | `parental` | Times at which devices are blocked |
+| `ping <host>`, `traceroute <host>` | A test run from the router, not from your computer (`-6` for IPv6) |
+| `system` | Settings of the admin panel |
+| `logs settings` | What is logged and where it is sent |
+| `firmware` | Firmware version; `firmware check <file>` tells if a file cannot be for your router |
+| `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, never the keys |
 | `features` | What this program can do with your router; the limits too with `--json` |
 | `extra` | Features that only some routers have |
-| `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, never the keys |
 
 Add `--json` for scripts:
 
@@ -204,6 +208,32 @@ asking. MitraStar routers have some limits of their own:
   the `allow` mode unless your own computer is in the list.
 - A parental control rule cannot be edited, nor go past midnight: use one rule
   until 23:59 and another from 00:00.
+
+### Backup and restore
+
+| Command | Does |
+|---|---|
+| `backup -o router.cfg` | Saves the settings to a file, and what router they came from to `router.cfg.json` |
+| `restore router.cfg` | Goes back to them and restarts the router |
+| `factory-reset` | Erases all settings, maybe also those of the operator |
+
+A backup has your passwords, so only you can read the file. `restore` refuses
+one that was changed, that lacks its `.json` file, or that is of another model or
+firmware. `restore` and `factory-reset` have no `--yes`: type the name of the
+command to confirm, or give it with `--confirm`.
+
+### Changing the router itself
+
+| Command | Does |
+|---|---|
+| `reboot` | Restarts the router and waits until it is back |
+| `password` | Changes the password, and logs in once to verify it |
+| `system set --session-timeout 10m` | Changes when an idle session ends |
+| `logs set --server 192.168.1.10` | Also sends the log to a syslog server. Other flags set the level of each category and the emails |
+| `logs export -o router.log`, `logs clear`, `logs email` | Saves the log, erases it or sends it now |
+
+This program does not upgrade the firmware: MitraStar routers do not say whether
+a file is for their model, and a wrong one could leave them useless.
 
 ### Extra features
 

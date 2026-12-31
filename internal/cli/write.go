@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -16,13 +17,38 @@ import (
 )
 
 // writeFlags are shared by every command that changes the router.
-type writeFlags struct{ dryRun, yes, allowDisconnect, allowUntested bool }
+type writeFlags struct {
+	dryRun, yes, allowDisconnect, allowUntested bool
+
+	// phrase, if any, has to be typed to confirm, instead of "y".
+	phrase, typed string
+}
 
 func (w *writeFlags) register(cmd *cobra.Command) *cobra.Command {
 	cmd.Flags().BoolVar(&w.dryRun, "dry-run", false, "check and show the change without making it")
 	cmd.Flags().BoolVarP(&w.yes, "yes", "y", false, "do not ask for confirmation")
 	cmd.Flags().BoolVar(&w.allowDisconnect, "allow-disconnect", false, "with --yes, also accept changes that may lock you out")
 	w.registerUntested(cmd)
+	return cmd
+}
+
+// registerPhrase is register for commands that must not be confirmed out of
+// habit: they have no --yes, and phrase has to be typed.
+func (w *writeFlags) registerPhrase(cmd *cobra.Command, phrase string) *cobra.Command {
+	w.phrase = phrase
+	cmd.Flags().BoolVar(&w.dryRun, "dry-run", false, "check and show the change without making it")
+	cmd.Flags().StringVar(&w.typed, "confirm", "", fmt.Sprintf("confirm without being asked, by giving the word %q", phrase))
+	w.registerUntested(cmd)
+	cmd.PreRunE = func(cmd *cobra.Command, _ []string) error {
+		if !cmd.Flags().Changed("confirm") {
+			return nil
+		}
+		if w.typed != phrase {
+			return fmt.Errorf("--confirm must be %q", phrase)
+		}
+		w.yes, w.allowDisconnect = true, true
+		return nil
+	}
 	return cmd
 }
 
@@ -187,12 +213,20 @@ func editSetting[T any](a *app, cmd *cobra.Command, w writeFlags, pick func(*rou
 // if nobody can confirm the change.
 func (a *app) writeSession(cmd *cobra.Command, w writeFlags, f func(context.Context, *router.Router) error) error {
 	if !w.dryRun && !w.yes && !interactive() {
-		return errNoConfirmation
+		return w.unconfirmed()
 	}
 	return a.session(cmd, f)
 }
 
-var errNoConfirmation = errors.New("refusing to change the router without confirmation: use --yes or --dry-run")
+var errNoConfirmation = errors.New("refusing to change the router without confirmation")
+
+func (w writeFlags) unconfirmed() error {
+	flag := "--yes"
+	if w.phrase != "" {
+		flag = "--confirm " + w.phrase
+	}
+	return fmt.Errorf("%w: use %s or --dry-run", errNoConfirmation, flag)
+}
 
 func interactive() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
 
@@ -243,9 +277,9 @@ func (a *app) make(ctx context.Context, cmd *cobra.Command, w writeFlags, c rout
 	case w.yes && c.Impact.Lockout && !c.Impact.Reverts && !w.allowDisconnect:
 		return errors.New("refusing a change that may lock you out: add --allow-disconnect to --yes")
 	case !w.yes && !interactive():
-		return errNoConfirmation
+		return w.unconfirmed()
 	case !w.yes:
-		if err := confirm(cmd.Context(), msg, cmd.InOrStdin()); err != nil {
+		if err := confirm(cmd.Context(), msg, cmd.InOrStdin(), w.phrase); err != nil {
 			return err
 		}
 	}
@@ -271,15 +305,19 @@ func (a *app) make(ctx context.Context, cmd *cobra.Command, w writeFlags, c rout
 	return result(true)
 }
 
-func confirm(ctx context.Context, w io.Writer, in io.Reader) error {
-	fmt.Fprint(w, "Make this change? [y/N] ")
+// confirm asks for "y", or for phrase if there is one.
+func confirm(ctx context.Context, w io.Writer, in io.Reader, phrase string) error {
+	question, accepted := "Make this change? [y/N] ", []string{"y", "yes"}
+	if phrase != "" {
+		question, accepted = fmt.Sprintf("Type %q to confirm: ", phrase), []string{phrase}
+	}
+	fmt.Fprint(w, question)
 	answer, err := await(ctx, func() (string, error) { return bufio.NewReader(in).ReadString('\n') })
 	if err != nil && !errors.Is(err, io.EOF) {
 		fmt.Fprintln(w)
 		return err
 	}
-	switch strings.ToLower(strings.TrimSpace(answer)) {
-	case "y", "yes":
+	if slices.Contains(accepted, strings.ToLower(strings.TrimSpace(answer))) {
 		return nil
 	}
 	return errors.New("cancelled; nothing was changed")

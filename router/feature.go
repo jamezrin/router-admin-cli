@@ -39,14 +39,44 @@ type Router struct {
 // features added in parallel rarely conflict.
 
 type System struct {
+	// Backup downloads the settings, passwords included.
+	Backup Downloader `feature:"backup"`
+
+	// FactoryReset also erases what the operator configured.
+	FactoryReset Action[None, None] `feature:"factory-reset"`
+
+	Firmware Reader[Firmware] `feature:"firmware"`
+
 	// Log may also be a CategoryLog: use ByCategory to find out.
 	Log Lister[LogEntry] `feature:"logs"`
+
+	LogClear Action[None, None] `feature:"logs clear"`
+
+	// LogEmail sends the log now, as set in LogSettings.
+	LogEmail Action[None, None] `feature:"logs email"`
+
+	LogExport Downloader `feature:"logs export"`
+
+	LogSettings Reader[LogSettings] `feature:"logs settings"`
+
+	Password Action[PasswordChange, None] `feature:"password"`
+
+	Ping Action[Probe, string] `feature:"ping"`
+
+	Reboot Action[None, None] `feature:"reboot"`
 
 	Remote Lister[RemoteService] `feature:"remote"`
 
 	RemoteSwitch Reader[RemoteSwitch] `feature:"remote switch"`
 
+	// Restore takes a file from Backup.
+	Restore Uploader `feature:"restore"`
+
+	Settings Reader[SystemSettings] `feature:"system"`
+
 	Status Reader[Status] `feature:"status"`
+
+	Traceroute Action[Probe, string] `feature:"traceroute"`
 }
 
 type Network struct {

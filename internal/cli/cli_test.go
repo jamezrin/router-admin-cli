@@ -213,7 +213,7 @@ func TestPortCommandsThatMustNotWrite(t *testing.T) {
 
 func TestConfirm(t *testing.T) {
 	for answer, ok := range map[string]bool{"y\n": true, "YES\n": true, "n\n": false, "\n": false, "": false} {
-		if err := confirm(t.Context(), io.Discard, strings.NewReader(answer)); (err == nil) != ok {
+		if err := confirm(t.Context(), io.Discard, strings.NewReader(answer), ""); (err == nil) != ok {
 			t.Errorf("%q: got %v", answer, err)
 		}
 	}
@@ -221,7 +221,7 @@ func TestConfirm(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	in, _ := io.Pipe()
-	if err := confirm(ctx, io.Discard, in); !errors.Is(err, context.Canceled) {
+	if err := confirm(ctx, io.Discard, in, ""); !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v, want context.Canceled", err)
 	}
 }
