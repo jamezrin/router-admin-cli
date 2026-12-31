@@ -1,0 +1,24 @@
+<script>
+var QueueStatus = new Array(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);
+</script>
+<form method="post" id="qos_queue" name="qos_queue" action="/cgi-bin/qos_queue.cgi">
+<span id="MLG_QueueSetup_QueueScheduler_Text">text</span>
+<INPUT TYPE="RADIO" id="scheduler_SP" NAME="scheduler" VALUE="SP" checked> <span id="MLG_QueueSetup_QueueSchedulerSP_Text">SP</span>
+<INPUT TYPE="RADIO" id="scheduler_WRR" NAME="scheduler" VALUE="WRR"> <span id="MLG_QueueSetup_QueueSchedulerWRR_Text">WRR</span>
+<INPUT TYPE="hidden" NAME="original_scheduler" VALUE="SP">
+<input type="button" value="Add new Queue" id='Addbtn'>
+<table>
+<tr>
+<td>#</td>
+<td><span id="Status_QueueSeutp_Text">Status</span></td>
+<td><span id="Name_QueueSeutp_Text">Name</span></td>
+<td><span id="Interface_QueueSeutp_Text">Interface</span></td>
+<td><span id="Priority_QueueSeutp_Text">Priority</span></td>
+<td><span id="RateLimit_QueueSeutp_Text">Rate Limit</span></td>
+<td><span id="Modify_QueueSeutp_Text">Modify</span></td>
+</tr>
+</table>
+<span id="Note_QueueSeutp">Note : </span>
+<span id="NoteContent_MaxWANQueue">text</span>
+<span id="NoteContent_MaxLANQueue">text</span>
+</form>

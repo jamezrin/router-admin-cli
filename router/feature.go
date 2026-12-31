@@ -23,6 +23,7 @@ type Router struct {
 	WiFi    WiFi
 	NAT     NAT
 	VoIP    VoIP
+	QoS     QoS
 
 	Security Security
 
@@ -59,6 +60,8 @@ type Network struct {
 
 	// StaticDHCP is nil if static leases are always honoured.
 	StaticDHCP Reader[StaticDHCP] `feature:"leases switch"`
+
+	StaticRoutes Lister[StaticRoute] `feature:"routes static"`
 
 	Traffic Lister[Traffic] `feature:"traffic"`
 
@@ -115,6 +118,19 @@ type Security struct {
 	Parental Lister[ParentalRule] `feature:"parental"`
 
 	Policies Lister[FirewallPolicy] `feature:"firewall policies"`
+}
+
+type QoS struct {
+	// Classes are in the order in which the router tries them.
+	Classes Lister[QoSClass] `feature:"qos classes"`
+
+	Queues Lister[QoSQueue] `feature:"qos queues"`
+
+	Scheduler Reader[QoSScheduler] `feature:"qos scheduler"`
+
+	Settings Reader[QoSSettings] `feature:"qos"`
+
+	Shapers Lister[QoSShaper] `feature:"qos shapers"`
 }
 
 // Reader reads a single value, such as the LAN settings.

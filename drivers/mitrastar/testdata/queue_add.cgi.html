@@ -1,0 +1,26 @@
+<script>
+var InUseQueue = false;
+var action = "add";
+</script>
+<input type="checkbox" name="WebQueueActiveCfg" id="WebQueueActiveCfg" value="Active" />
+<input type="hidden" name="QueueObjectIndex" id="QueueObjectIndex" value="1" />Active
+<span id="Name_AddNewQueue_text">Name</span> :
+<input name="QueueNameTxt" id="QueueNameTxt" type="text" value="">
+<span id="Interface_AddNewQueue_text">Interface</span>
+<select name="WebQueueInterface" id="WebQueueInterface">
+<option value="WAN">WAN</option>
+</select>
+<span id="Priority_AddNewQueue_text">Priority</span>
+<select name="WebQueuePriority" id="WebQueuePriority">
+<option value="0">0(Low)</option>
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7(High)</option>
+</select>
+<input type="hidden" name="original_pri" id="original_pri" value="-1" />
+<span id="RateLimit_AddNewQueue_text">Rate Limit</span>
+<input name="WebQueueRate" id="WebQueueRate" type="text" value=""><span id="RateLimit_Unit_AddNewQueue_text">(kbps)</span>

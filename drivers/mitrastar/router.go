@@ -33,8 +33,14 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.Network.Leases = leaseEditor{d.writer("leases")}
 	r.Network.Routes = router.ListerFunc[router.Route](d.routes)
 	r.Network.StaticDHCP = staticDHCPSwitch{d.writer("leases switch")}
+	r.Network.StaticRoutes = newStaticRouteEditor(d.writer("routes static"))
 	r.Network.Traffic = router.ListerFunc[router.Traffic](d.traffic)
 	r.Network.WAN = router.ListerFunc[router.WAN](d.wan)
+	r.QoS.Classes = classEditor{dialogEditor[router.QoSClass]{d.writer("qos classes"), qosClasses}}
+	r.QoS.Queues = dialogEditor[router.QoSQueue]{d.writer("qos queues"), qosQueues}
+	r.QoS.Scheduler = qosScheduler{d.writer("qos scheduler")}
+	r.QoS.Settings = qosSettings{d.writer("qos")}
+	r.QoS.Shapers = dialogEditor[router.QoSShaper]{d.writer("qos shapers"), qosShapers}
 	r.Security.DoS = dosProtection{d.writer("firewall dos")}
 	r.Security.Firewall = firewallSwitch{d.writer("firewall")}
 	r.Security.IPv6Ports = ipv6PortEditor{d.writer("ports ipv6")}
@@ -66,6 +72,7 @@ func newRouter(d device, closer io.Closer) *router.Router {
 // per line. The profile of a model says which ones it has.
 func (d device) extensions() []router.Extension {
 	return []router.Extension{
+		router.ExtendEditor("dns-routes", "Domains whose traffic uses a given internet connection", dialogEditor[dnsRoute]{d.writer("extra dns-routes"), dnsRoutes}),
 		router.ExtendSetting("gpon-password", "Password that identifies the router on the fibre network", newGPONSetting(d.writer("extra gpon-password"))),
 		router.ExtendSetting("nat-full-feature", "Let connections use the NAT mode that follows nat-mappings", fullFeatureSetting{d.writer("extra nat-full-feature")}),
 		router.ExtendEditor("nat-mappings", "Fixed translations between local and public addresses", mappingEditor{d.writer("extra nat-mappings")}),

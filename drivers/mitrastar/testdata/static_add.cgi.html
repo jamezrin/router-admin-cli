@@ -1,0 +1,28 @@
+<script>
+var wanIntf_text = "LAN,Internet,VoIP_interface,IPTV_interface,";
+var wanIntf_value = "InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.IPInterface.1,InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1,InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1,InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.2,";
+var intf_select_idx = "0";
+</script>
+<form name="Static_Eng" action="/cgi-bin/static_add.cgi" method="post">
+<INPUT TYPE="HIDDEN" NAME="User_def" value="1">
+<INPUT TYPE="HIDDEN" NAME="editnum" value="0">
+<INPUT TYPE="HIDDEN" NAME="Route_num">
+<INPUT TYPE="HIDDEN" NAME="add_num">
+<span id="MLG_SRouteDestAddr_text">Destination IP Address : </span>
+<input id="SRouteDestAddr" value="" name="SRouteDestAddr">
+<span id="MLG_SRouteSubnetMask_text">IP Subnet Mask : </span>
+<input id="SRouteSubnetMask" value="" name="SRouteSubnetMask">
+<span id="MLG_SRouteGatewayAddr_text">Gateway IP Address : </span>
+<input id="SRouteGatewayAddr" value="" name="SRouteGatewayAddr">
+<span id="MLG_SRouteMetric_text">Metric : </span>
+<input id="SRouteMetric" value="" name="SRouteMetric">
+<span id="MLG_SRouteInterface_text">Interface</span>
+<select name="SRouteInterface" id="SRouteInterface"></select>
+<span id='MLG_IPFormatErrMsg_AddNewStaticRoute'></span>
+<span id='MLG_Static_Route_NetMask_Check'>Invalid Subnet Mask.</span>
+<span id='MLG_Route_Metric_Check'>Invalid Metric.</span>
+<span id='MLG_Route_Invaild_DstIP'>Invalid Destination IP Address.</span>
+<span id='MLG_Route_Invaild_GWIP'>Invalid Gateway IP Address.</span>
+<input type="hidden" value="0" name="EditFlag">
+<input type="hidden" id="RouteActive" name="RouteActive" value="Yes">
+</form>

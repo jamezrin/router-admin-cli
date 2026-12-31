@@ -1,0 +1,21 @@
+<form name="IPv6StaticRoute" action="/cgi-bin/ipv6static_add.cgi" method="post">
+<INPUT TYPE="HIDDEN" NAME="User_def" value="1">
+<INPUT TYPE="HIDDEN" NAME="editnum" value="0">
+<INPUT TYPE="HIDDEN" NAME="Route_num">
+<INPUT TYPE="HIDDEN" NAME="add_num">
+<INPUT TYPE="HIDDEN" NAME="user_def_num" value="0">
+<span id="MLG_IPv6SRouteDestAddr_text">Destination IP Address : </span>
+<input type="text" id="IPv6SRouteDestAddr" name="SRouteDestAddr" value="">
+<span id="MLG_IPv6SRoutePrefix_text">Prefix Length : </span>
+<input type="text" id="IPv6SRoutePrefix" name="SRouteSubnetMask" value="">
+<span id="MLG_IPv6SRouteGatewayAddr_text">Gateway IP Address : </span>
+<input type="text" id="IPv6SRouteGatewayAddr" name="SRouteGatewayAddr" value="">
+<span id="MLG_IPv6SRoute_PVC_IP_text">PVC IPv6 Address</span>
+<SELECT NAME="Route_IfName_Index" id="routeIfNameIndex"><option value="ppp0" selected="selected">Internet(ppp0)</option><option value="nas1">VoIP_interface(nas1)</option><option value="nas2">IPTV_interface(nas2)</option><option value="br0">LAN(br0)</option></SELECT>
+<span id='Invalid_IPv6_Address'>Invalid IPv6 Address</span>
+<span id='Invalid_IPv6_Prefix'>Invalid IPv6 Prefix</span>
+<span id='MLG_Add_Alert_Text'></span>
+<input type="hidden" value="0" name="EditFlag">
+<input type="hidden" id="IPv6RouteActive" name="RouteActive" value="Yes">
+<input type="HIDDEN" name="secondKey" id="secondKey" value="">
+</form>

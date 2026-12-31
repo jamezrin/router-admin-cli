@@ -83,6 +83,9 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `clients`, `leases` | Devices on the network; static DHCP leases |
 | `traffic`, `traffic sessions` | Bytes per interface; open NAT sessions per device |
 | `routes` | Active routes |
+| `routes static` | Static routes, IPv4 and IPv6 |
+| `qos`, `qos scheduler` | Whether QoS is on, and how it chooses between queues |
+| `qos classes`, `qos queues`, `qos shapers` | Which traffic goes first, and speed limits |
 | `voip` | Registration, calls and phones of the phone service |
 | `voip accounts`, `voip providers` | Phone numbers and the service they connect to, never the passwords |
 | `voip phone`, `voip speed-dial` | Region and call service of the phones; short keys |
@@ -233,6 +236,37 @@ router-admin extra set gpon-password password        # asks for it
 
 A wrong GPON password cuts the fibre connection, with the Internet, TV and
 phone, until you set the old one again. Keep a copy of it before changing it.
+
+### Changing static routes
+
+| Command | Does |
+|---|---|
+| `routes add <network>` | Adds a route (`--via` its gateway, `--dev` its interface, `--metric`) |
+| `routes edit <route>` | Changes only the fields you give, and `--to` the destination |
+| `routes rm <route>` | Removes a route |
+
+A route is given by destination or id. Routes that cover the LAN, or a part of
+it, are refused: they could make the router unreachable.
+
+MitraStar routers can also send the traffic of a domain through one connection:
+
+```sh
+router-admin extra add dns-routes domain=example.com netmask=255.255.255.255 interface=Internet
+```
+
+### Changing QoS
+
+| Command | Does |
+|---|---|
+| `qos on`, `qos off`, `qos upstream <kbps or auto>` | General settings |
+| `qos scheduler strict`, `qos scheduler weighted` | How the router chooses between queues |
+| `qos queues`, `qos shapers`, `qos classes` + `add`, `edit`, `rm`, `enable`, `disable` | Changes a list |
+| `qos classes move <class> <position>` | The first class that matches a packet wins |
+
+```sh
+router-admin qos queues add --name voice --priority 7
+router-admin qos classes add --name calls --queue voice --ether-type ipv4 --protocol udp --dest-port 5060-5061
+```
 
 ### How changes are made
 

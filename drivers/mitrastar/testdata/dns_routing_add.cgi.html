@@ -1,0 +1,21 @@
+<script>
+var editIndex = "";
+</script>
+<form name="Dns_Route_Add_form" action="/cgi-bin/dns_routing_add.cgi" method="post">
+<input type="hidden" id="addnum" name="add_num" value="0"/>
+<input type="hidden" name="editnum" />
+<input type="hidden" name="EditFlag" value="1" />
+<input type="hidden" id="DnsRouteActive" name="DnsRouteActive" value="Yes" />
+<input type="hidden" name="secondKey" id="secondKey" value="" />
+<span id="DNSRoute_Domain_Text">Domain Name</span> :
+<input id="DnsRouteDomain" name="DnsRouteDomain" value=""/>
+<span id="DNSRoute_Subnet_Text">Subnet Mask</span> :
+<input id="DnsRouteSubnetMask" name="DnsRouteSubnetMask" value="255.255.254.0"/>
+<span id="DNSRoute_Interface_Text">Interface</span> :
+<select id='DnsRouteInterface' name="DnsRouteInterface">
+<option value="1_1_1_1">Internet</option><option value="1_1_0_1">VoIP_interface</option><option value="1_1_0_2">IPTV_interface</option>
+</select>
+<span id='MLG_DNSRoute_Invaild_Subnet_Text'>text</span>
+<span id='MLG_DNSRoute_Invalid_Domain_Text'>text</span>
+<span id="Cancel_Text"></span>
+</form>

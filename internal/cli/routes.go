@@ -7,8 +7,10 @@ import (
 )
 
 func (a *app) routesCmd() *cobra.Command {
-	return listCmd(a, "routes", "List the active routes",
+	cmd := listCmd(a, "routes", "List the active routes",
 		func(r *router.Router) router.Lister[router.Route] { return r.Network.Routes }, routeTable)
+	cmd.AddCommand(a.staticRouteCmds()...)
+	return cmd
 }
 
 func routeTable(v []router.Route) [][]string {

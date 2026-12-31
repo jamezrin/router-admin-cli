@@ -36,6 +36,7 @@ var gpt2742gx4x5v6 = profile{
 		},
 	},
 	extensions: []string{
+		"dns-routes",
 		"gpon-password",
 		"nat-full-feature",
 		"nat-mappings",
