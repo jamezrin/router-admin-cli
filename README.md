@@ -105,6 +105,7 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `system` | Settings of the admin panel |
 | `logs settings` | What is logged and where it is sent |
 | `firmware` | Firmware version; `firmware check <file>` tells if a file cannot be for your router |
+| `record <dir>` | Saves the panel's pages without personal data, to help [add a router](#adding-a-router) |
 | `features` | What this program can do with your router; the limits too with `--json` |
 | `extra` | Features that only some routers have |
 | `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, with the keys only if you ask |
@@ -388,6 +389,13 @@ lock you out, `--yes` also needs `--allow-disconnect`.
 
 ## Adding a router
 
+`router-admin record <dir>` saves the pages of a panel that a driver knows, with
+names, addresses, serial numbers and keys replaced by made-up values. It never
+writes the original pages to disk. Anything not recognised as harmless is
+replaced, but review the files before sharing them: a name made only of words
+that panels use, such as "Guest", or a number of up to four digits may remain
+where nothing tells what it is.
+
 - `router/` defines the features and data types, with no knowledge of any model.
 - `drivers/<family>/` implements them for routers that share a protocol. Leave a
   feature nil if the router lacks it. A family is not an ISP: Movistar's Askey
@@ -401,5 +409,5 @@ lock you out, `--yes` also needs `--allow-disconnect`.
   driver's tests with a fake router.
 
 Drivers must return an error when a page no longer looks as expected, rather
-than empty data. Test them against saved pages in `testdata/`, and replace every
-name, address, serial number and key before committing one.
+than empty data. Test them against pages in `testdata/`: get them with `record`,
+trim them to what the test needs, and check that nothing personal is left.

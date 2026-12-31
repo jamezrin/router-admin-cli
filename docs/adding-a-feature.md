@@ -56,6 +56,8 @@ type pool struct {
   missing value is an error, never empty data. If you loop over rows, check that
   the table is there and that every row was read.
 - Do not log in, retry or cache.
+- List every page that is read in `pageNames` of `drivers/mitrastar/pages.go`, so
+  that `record` saves it, unless reading it has side effects.
 
 ## Writing in the MitraStar driver
 
@@ -140,8 +142,9 @@ They provide `--json`, `--dry-run`, `--yes`, the warnings and the confirmation.
 
 ## Tests
 
-- Saved pages go to `testdata/`. Replace every name, address, serial, SSID and
-  key with a made-up one first.
+- Saved pages, from `router-admin record`, go to `testdata/`. Check that they
+  have nothing personal left. If you save them in another way, replace every
+  name, address, serial, SSID and key with a made-up one first.
 - `drivertest.Run` finds new features by itself. For a write, extend the fake
   router and call `RunEditor`, `RunSetting` or `RunAction`, with valid, stale and
   refused edits. `drivertest.Extension` finds an extension for them.
