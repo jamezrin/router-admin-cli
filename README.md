@@ -27,6 +27,7 @@ Done. The router confirms the change.
 | Router | Sold as | Tested firmware |
 |---|---|---|
 | MitraStar GPT-2742GX4X5 v6 | Movistar Router Smart WiFi 6 Go | `GL_g2.5_100XNT0b23` |
+| Any with [OpenWrt](https://openwrt.org) and LuCI | | 23.05 and 25.12, in virtual machines |
 
 Other MitraStar HGU models may be detected, but are untested. They can
 be read, and changed only with `--allow-untested`. The same goes for features
@@ -167,8 +168,26 @@ These changes were not tried on a real router yet, so they need
 | `leases switch on`, `leases switch off` | Makes the router honour or ignore all leases |
 
 A lease is given by MAC address, IP address or id. The address must be in the
-router's DHCP range. MitraStar routers hold up to 8 leases, and may come with the
-switch off, in which case `leases` says so.
+router's DHCP range, or for OpenWrt in its network. MitraStar routers hold up to
+8 leases, and may come with the switch off, in which case `leases` says so.
+
+### OpenWrt
+
+- It logs in as `root`.
+- If nothing confirms a change within 30 seconds, because it cut the connection
+  or this program was stopped, the router undoes it.
+- Options of a rule or lease that this program does not know are kept. Comments
+  in the configuration files are not: OpenWrt drops them on any change, as with
+  LuCI.
+- `ports` shows in `RESTRICTION` what else limits a rule. It cannot be changed.
+- A lease with several MAC addresses, or without an IPv4 address, can only be
+  turned on or off, or removed.
+- `lan` shows the network called `lan`.
+- OpenWrt does not let programs log out: it ends their session after five idle
+  minutes.
+- With an `https://` address, your system must trust the certificate of the
+  router, and by default it does not. Without it, as in LuCI, the password
+  travels unencrypted.
 
 ### Changing who can reach the router
 

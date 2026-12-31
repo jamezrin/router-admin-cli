@@ -1,0 +1,78 @@
+package openwrt
+
+import (
+	"maps"
+	"testing"
+
+	"github.com/jamezrin/router-admin-cli/router"
+	"github.com/jamezrin/router-admin-cli/router/drivertest"
+)
+
+var (
+	nas = router.StaticLease{ID: "cfg053837", Name: "nas", MAC: "02:00:00:00:00:50", IP: ip("192.168.1.50"), Enabled: true}
+	// This one has two addresses, and printer has no IP.
+	laptop   = router.StaticLease{ID: "laptop", MAC: "02:00:00:00:00:60 02:00:00:00:00:61", IP: ip("192.168.1.60")}
+	printer  = router.StaticLease{ID: "cfg073837", Name: "printer", MAC: "02:00:00:00:00:70", Enabled: true}
+	newLease = router.StaticLease{MAC: "02:00:00:00:00:99", IP: ip("192.168.1.99"), Enabled: true}
+)
+
+func pickLeases(r *router.Router) router.Lister[router.StaticLease] { return r.Network.Leases }
+
+func TestLeases(t *testing.T) {
+	r := open(t, newFakeRouter(t))
+	equal(t, list(t, r.Network.Leases), []router.StaticLease{nas, laptop, printer})
+	if r.Network.StaticDHCP != nil {
+		t.Error("OpenWrt always honours static leases")
+	}
+}
+
+func TestEditLeases(t *testing.T) {
+	type lease = router.StaticLease
+	refuse := func(e router.Edit[lease], want string) drivertest.Refusal[lease] {
+		return drivertest.Refusal[lease]{Edit: e, Want: want}
+	}
+	add := func(f func(*lease)) router.Edit[lease] {
+		e := edited(newLease, f)
+		e.Before = nil
+		return e
+	}
+	gone := nas
+	gone.IP = ip("192.168.1.99")
+	drivertest.RunEditor(t, suite, pickLeases, drivertest.Edits[lease]{
+		Valid: map[string]router.Edit[lease]{
+			"add":                  {After: &newLease},
+			"add turned off":       add(func(l *lease) { l.Enabled = false }),
+			"remove":               {Before: &nas},
+			"change":               edited(nas, func(l *lease) { l.Name, l.MAC, l.IP = "disk", newLease.MAC, newLease.IP }),
+			"enable with two MACs": edited(laptop, func(l *lease) { l.Enabled = true }),
+			"disable without IP":   edited(printer, func(l *lease) { l.Enabled = false }),
+		},
+		Stale: router.Edit[lease]{Before: &gone},
+		Refused: map[string]drivertest.Refusal[lease]{
+			"nothing":              refuse(router.Edit[lease]{}, "empty edit"),
+			"change with two MACs": refuse(edited(laptop, func(l *lease) { l.IP = ip("192.168.1.61") }), "exactly one MAC"),
+			"change without IP":    refuse(edited(printer, func(l *lease) { l.IP = ip("192.168.1.61") }), "exactly one MAC"),
+			"bad MAC":              refuse(add(func(l *lease) { l.MAC = "x" }), "not the MAC address"),
+			"multicast MAC":        refuse(add(func(l *lease) { l.MAC = "01:00:5e:00:00:01" }), "not the MAC address"),
+			"bad name":             refuse(add(func(l *lease) { l.Name = "a b" }), "host name"),
+			"other network":        refuse(add(func(l *lease) { l.IP = ip("10.0.0.1") }), "not in a local network"),
+			"router":               refuse(add(func(l *lease) { l.IP = ip("192.168.1.1") }), "the router itself"),
+			"used IP":              refuse(add(func(l *lease) { l.IP = nas.IP }), "already reserved"),
+			"used MAC":             refuse(add(func(l *lease) { l.MAC = nas.MAC }), "already has a lease"),
+		},
+	})
+}
+
+func TestLeaseOptionsSurvive(t *testing.T) {
+	f := newFakeRouter(t)
+	want := maps.Clone(f.section("dhcp", "nas"))
+	want["mac"] = []any{newLease.MAC} // still a list
+	ed, _ := router.Editable(open(t, f).Network.Leases)
+	if err := router.Save(t.Context(), ed, edited(nas, func(l *router.StaticLease) { l.MAC = newLease.MAC })); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, f.section("dhcp", "nas"), want)
+	if want["leasetime"] != "infinite" {
+		t.Error("the fixture has no option to preserve")
+	}
+}
