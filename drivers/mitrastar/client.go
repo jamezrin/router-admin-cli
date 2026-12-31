@@ -53,8 +53,9 @@ func newClient(baseURL string) (*client, error) {
 	return &client{
 		base: u,
 		http: &http.Client{
-			Jar:     jar,
-			Timeout: 20 * time.Second,
+			Transport: newTransport(),
+			Jar:       jar,
+			Timeout:   20 * time.Second,
 			// A redirect means the session is gone, so report it instead.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
