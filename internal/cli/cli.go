@@ -60,6 +60,7 @@ func New(drivers []router.Driver) *cobra.Command {
 		a.logsCmd(),
 		a.natCmd(),
 		a.portsCmd(),
+		a.remoteCmd(),
 		a.routesCmd(),
 		a.statusCmd(),
 		a.trafficCmd(),

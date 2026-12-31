@@ -84,6 +84,9 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `traffic`, `traffic sessions` | Bytes per interface; open NAT sessions per device |
 | `routes` | Active routes |
 | `voip` | Registration, calls and phones of the phone service |
+| `voip accounts`, `voip providers` | Phone numbers and the service they connect to, never the passwords |
+| `voip phone`, `voip speed-dial` | Region and call service of the phones; short keys |
+| `remote` | From where the router's own services answer: web panel, SSH, SNMP, DNS, ping |
 | `logs` | System log, filtered by `--level` or `--category` |
 | `ports`, `ports triggers` | Port forwarding rules, marking those made by UPnP; port triggers |
 | `upnp`, `dmz`, `nat`, `nat sip-alg` | UPnP; the DMZ host; NAT loopback; SIP ALG |
@@ -115,6 +118,14 @@ commands ask for it or read it from a file; never write it in the command.
 
 A rule is given by name or id.
 
+### Changing NAT settings
+
+| Command | Does |
+|---|---|
+| `upnp on`, `upnp off` | Lets devices open ports or not (`--notify`, `--port-forwarding`) |
+| `nat sip-alg on`, `nat sip-alg off` | Turns SIP ALG on or off |
+| `dmz set <ip>`, `dmz off` | Exposes **every port** of a device to the Internet, or none |
+
 ### Port triggers and NAT
 
 | Command | Does |
@@ -143,6 +154,29 @@ A lease is given by MAC address, IP address or id. The address must be in the
 router's DHCP range. MitraStar routers hold up to 8 leases, and may come with the
 switch off, in which case `leases` says so.
 
+### Changing who can reach the router
+
+| Command | Does |
+|---|---|
+| `remote set <service>` | Changes from where a service answers (`--from lan`, `wan`, `both` or `none`), its `--port` and its `--trusted` addresses |
+| `remote switch on`, `remote switch off` | Turns the general switch of remote management on or off |
+
+`--trusted` takes addresses and ranges, such as
+`192.168.1.10,192.168.1.20-192.168.1.30`, or `any`. MitraStar routers hold up to
+4 of them for each service.
+
+Opening a service to the Internet gives a warning. Closing the web panel, `http`
+or `https`, to your network would also lock this tool out, so `--yes` is not
+enough for that: it needs `--allow-disconnect` too.
+
+### Changing the phone
+
+| Command | Does |
+|---|---|
+| `voip speed-dial set <key> <number>` | Sets a key, with an optional `--name` |
+| `voip speed-dial rm <key>`, `voip speed-dial clear` | Empties one key, or all |
+| `voip phone set` | Changes the `--region`, which restarts the router, or the `--call-service` |
+
 ### Extra features
 
 Some features belong to one family of routers. `extra` lists those of yours, and
@@ -158,13 +192,22 @@ router-admin extra run <name> field=value        # an action
 
 For a secret, write only its name to be asked for it, or `name=@file`.
 
-### Changing NAT settings
+MitraStar routers have:
 
-| Command | Does |
+| Name | What it is |
 |---|---|
-| `upnp on`, `upnp off` | Lets devices open ports or not (`--notify`, `--port-forwarding`) |
-| `nat sip-alg on`, `nat sip-alg off` | Turns SIP ALG on or off |
-| `dmz set <ip>`, `dmz off` | Exposes **every port** of a device to the Internet, or none |
+| `gpon-password` | Identifies the router on the fibre network. Useful when replacing the router |
+| `snmp` | Communities, trap addresses and SNMPv3 user. `remote set snmp` turns SNMP on |
+
+Secrets are shown as dots unless you add `--show-secrets`.
+
+```sh
+router-admin extra show gpon-password --show-secrets
+router-admin extra set gpon-password password        # asks for it
+```
+
+A wrong GPON password cuts the fibre connection, with the Internet, TV and
+phone, until you set the old one again. Keep a copy of it before changing it.
 
 ### How changes are made
 

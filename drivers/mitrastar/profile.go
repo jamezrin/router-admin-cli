@@ -36,8 +36,10 @@ var gpt2742gx4x5v6 = profile{
 		},
 	},
 	extensions: []string{
+		"gpon-password",
 		"nat-full-feature",
 		"nat-mappings",
+		"snmp",
 	},
 	ethernetPorts: 4,
 	ssidsPerBand:  3,

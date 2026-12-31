@@ -146,6 +146,8 @@ func secretFile(t *testing.T, text string) string {
 	return name
 }
 
+func oneSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
+
 func TestExtraReads(t *testing.T) {
 	for args, want := range map[string]string{
 		"extra":                                  "login  setting  Who may log in",
@@ -161,7 +163,8 @@ func TestExtraReads(t *testing.T) {
 		"features --json":                        `"name": "extra pools",`,
 	} {
 		out, err := runOn(t, withExtras().fakeDriver, strings.Fields(args)...)
-		if err != nil || !strings.Contains(out, want) {
+		// The width of the columns depends on every feature.
+		if err != nil || !strings.Contains(oneSpace(out), oneSpace(want)) {
 			t.Errorf("%s: got %s, %v, want %q", args, out, err, want)
 		}
 		if !strings.Contains(args, "--show-secrets") && strings.Contains(out, "hunter2") {

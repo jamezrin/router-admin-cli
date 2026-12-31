@@ -1,0 +1,26 @@
+<form name="RemMagMISC" method="post" action="/cgi-bin/RemMagICMP.cgi" autocomplete="off">
+<select id="RemoteMGMT_ICMPInterface" name="MISCAccessInterface" >
+<option value="Both" selected>LAN & WAN</option>
+<option value="Disable" >Disable</option>
+<option value="LAN" >LAN</option>
+<option value="WAN" >WAN</option>
+</select>
+<input type="radio" id="RemoteMGMT_ICMPTypeAll" name="btnicmp" value="all" checked>
+<input type="radio" id="RemoteMGMT_ICMPTypeRange" name="btnicmp" value="range" >
+<input type="text" id="txticmpip1" name="txticmpip1" value="0.0.0.0" disabled>
+<input type="text" id="txticmpip2" name="txticmpip2" value="0.0.0.0" disabled>
+<input type="text" id="txticmpip3" name="txticmpip3" value="0.0.0.0" disabled>
+<input type="text" id="txticmpip4" name="txticmpip4" value="0.0.0.0" disabled>
+<input type="text" id="txticmpip5" name="txticmpip5" value="0.0.0.0" disabled>
+<input type="text" id="txticmpip6" name="txticmpip6" value="0.0.0.0" disabled>
+<input type="text" id="txticmpip7" name="txticmpip7" value="0.0.0.0" disabled>
+<input type="text" id="txticmpip8" name="txticmpip8" value="0.0.0.0" disabled>
+<input type="hidden" name="RemMagICMP_H" value="0">
+<input type="hidden" name="PageNum" value="6">
+<input type="hidden" name="btnicmp1" value="all">
+<input type="hidden" name="CommonActivateRDO" value="Yes">
+<input type="hidden" name="CommonDisActivateRDO" value="No">
+<input type="hidden" name="Activate_H" value="Yes">
+<input type="hidden" name="Application_H" value="Ping">
+<input type="hidden" name="radioFlag" value="1">
+</form>

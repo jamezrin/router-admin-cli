@@ -1,0 +1,19 @@
+<FORM METHOD="POST" ACTION="/cgi-bin/sipServiceProvider.cgi" name="broadband_edit" autocomplete="off">
+<input type="checkbox" name="sip_service_provider" id="SIPSerProvider" checked>
+<input name="SIPSerProNameData" id="SIPSerProNameData" value="provider"/>
+<input type="text" name="SIPLocalPortData" id="SIPLocalPortData" value="5070"/>
+<input type="text" name="MainSIPSerAddress" id="MainSIPSerAddress" value="sip.example.com"/>
+<input type="text" name="SIPServerPortData" id="SIPServerPortData" value="5060"/>
+<input type="text" name="RegisterSerAddress" id="RegisterSerAddress" value="reg.example.com"/>
+<input type="text" name="RegisterServerPorttData" id="RegisterServerPorttData" value="5060"/>
+<input type="text" name="SIPSerDomain" id="SIPSerDomain" value="example.com"/>
+<input type="text" name="StartPort" id="StartPort" value="50000"/>
+<input type="text" name="EndPort" id="EndPort" value="51000"/>
+<INPUT TYPE="hidden" NAME="DTMFMode_data" VALUE="RFC2833" >
+<INPUT TYPE="hidden" NAME="TransportType_data" VALUE="UDP" >
+<input type="radio" id="FAX_Option_G711" name="FAX_Option" value="0" >
+<input type="radio" id="FAX_Option_T38" name="FAX_Option" value="1" checked>
+<input name="ServerAddress" id="ServerAddress" value="203.0.113.15"/>
+<input name="ServerPort" id="ServerPort" value="5070"/>
+<input name="Expiration_Duration" id="Expiration_Duration" value="600"/>
+</form>
