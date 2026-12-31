@@ -218,6 +218,9 @@ func (d device) traffic(ctx context.Context) ([]router.Traffic, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !p.has("LAN1_BytesSent") {
+		p.fail("no LAN traffic found")
+	}
 	for i := 1; p.has(fmt.Sprintf("LAN%d_BytesSent", i)); i++ {
 		out = append(out, router.Traffic{
 			Interface:     fmt.Sprintf("LAN%d", i),
@@ -295,6 +298,10 @@ func (d device) allNetworks(ctx context.Context) ([]network, error) {
 		p, err := d.page(ctx, b.morePage)
 		if err != nil {
 			return nil, err
+		}
+		// The router always lists the guest networks, even if they are off.
+		if !p.has(fmt.Sprintf("SSID_MoreAP%s_1", b.moreSuffix)) {
+			p.fail("no guest networks found")
 		}
 		for i := 1; p.has(fmt.Sprintf("SSID_MoreAP%s_%d", b.moreSuffix, i)); i++ {
 			icon := p.attr(fmt.Sprintf("Active_status_icon%s_%d", b.moreSuffix, i), "src")
