@@ -117,9 +117,59 @@ Add `--json` for scripts:
 router-admin wifi stations --json | jq '.[] | select(.rssi_dbm < -70)'
 ```
 
-The router is `192.168.1.1` unless you set `--host` or `ROUTER_HOST`. The
-password comes from `--password-file`, `ROUTER_PASSWORD` or a prompt. A rejected
-password is never retried.
+### Choosing the router
+
+`login` saves a router by name, and its password in the system keyring:
+
+```sh
+router-admin login   # once
+router-admin status
+router-admin login --router attic --host 192.168.1.2
+router-admin status --router attic
+```
+
+Without `--router` the name is `default`, the router used when you choose none.
+`logout` removes the saved password and keeps the router.
+
+The first of these that is given decides the router:
+
+1. `--router <name>`, which cannot be combined with `--host` except in `login`
+2. `--host`
+3. `ROUTER_HOST`
+4. the saved router called `default`
+5. `192.168.1.1`
+
+And these, the password:
+
+1. `--password-file`
+2. `ROUTER_PASSWORD`
+3. the system keyring, only for a saved router (1 or 4 above)
+4. a prompt
+
+Routers are saved in `router-admin/config.json`, inside `$XDG_CONFIG_HOME` or your
+system's usual directory (`~/.config`, `~/Library/Application Support`,
+`%AppData%`). You can edit it, but it never holds a password:
+
+```json
+{
+  "routers": {
+    "default": { "address": "http://192.168.1.1", "driver": "mitrastar" }
+  }
+}
+```
+
+### Passwords
+
+The keyring is the Keychain on macOS, Credential Manager on Windows, and a Secret
+Service such as GNOME Keyring or KWallet on Linux. Without one, `login` saves only
+the router, and the other ways to give a password still work.
+
+A saved password is only sent to the address, model and user name it was saved for.
+This avoids sending it to another network's router by mistake, but a device that
+imitates your router's login page can still fool it, as with a browser.
+
+A rejected password is never retried. If it was a saved one, it is also removed
+from the keyring.
 
 Passwords and keys show as dots unless you add `--show-secrets`. To set one,
 commands ask for it or read it from a file; never write it in the command.
@@ -173,7 +223,7 @@ router's DHCP range, or for OpenWrt in its network. MitraStar routers hold up to
 
 ### OpenWrt
 
-- It logs in as `root`.
+- It logs in as `root`, unless you save the router with `login --username`.
 - If nothing confirms a change within 30 seconds, because it cut the connection
   or this program was stopped, the router undoes it.
 - Options of a rule or lease that this program does not know are kept. Comments

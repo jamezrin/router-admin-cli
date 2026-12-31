@@ -74,7 +74,7 @@ func (f *fakePools) Apply(_ context.Context, e router.Edit[pool]) error {
 	return nil
 }
 
-type target struct {
+type targetInput struct {
 	Host string `json:"host"`
 }
 
@@ -87,14 +87,14 @@ type fakePing struct{ runs int }
 
 func (*fakePing) Harmless() {}
 
-func (*fakePing) Check(_ context.Context, in target) error {
+func (*fakePing) Check(_ context.Context, in targetInput) error {
 	if in.Host == "" {
 		return errors.New("no host")
 	}
 	return nil
 }
 
-func (f *fakePing) Run(_ context.Context, _ target, emit func(reply)) error {
+func (f *fakePing) Run(_ context.Context, _ targetInput, emit func(reply)) error {
 	f.runs++
 	emit(reply{1})
 	emit(reply{2})
