@@ -81,7 +81,10 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `status` | Firmware, uptime, load, fibre levels, Ethernet ports |
 | `wan`, `lan` | Internet connections; LAN and DHCP settings |
 | `clients`, `leases` | Devices on the network; static DHCP leases |
-| `traffic` | Bytes per interface |
+| `traffic`, `traffic sessions` | Bytes per interface; open NAT sessions per device |
+| `routes` | Active routes |
+| `voip` | Registration, calls and phones of the phone service |
+| `logs` | System log, filtered by `--level` or `--category` |
 | `ports` | Port forwarding rules |
 | `features` | What this program can do with your router; the limits too with `--json` |
 | `extra` | Features that only some routers have |

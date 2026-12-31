@@ -22,13 +22,17 @@ type postFunc func(ctx context.Context, path string, form url.Values) error
 func newRouter(d device, closer io.Closer) *router.Router {
 	r := &router.Router{Closer: closer}
 	r.NAT.Forwards = forwardEditor{d.writer("ports")}
+	r.NAT.Sessions = router.ListerFunc[router.ClientSessions](d.sessions)
 	r.Network.Clients = router.ListerFunc[router.Client](d.clients)
 	r.Network.LAN = router.ReaderFunc[router.LAN](d.lan)
 	r.Network.Leases = leaseEditor{d.writer("leases")}
+	r.Network.Routes = router.ListerFunc[router.Route](d.routes)
 	r.Network.StaticDHCP = staticDHCPSwitch{d.writer("leases switch")}
 	r.Network.Traffic = router.ListerFunc[router.Traffic](d.traffic)
 	r.Network.WAN = router.ListerFunc[router.WAN](d.wan)
+	r.System.Log = categoryLog{d.writer("logs")}
 	r.System.Status = router.ReaderFunc[router.Status](d.status)
+	r.VoIP.Status = router.ReaderFunc[router.VoIPStatus](d.voip)
 	r.WiFi.Networks = router.ListerFunc[router.WiFiNetwork](d.networks)
 	r.WiFi.Radios = router.ListerFunc[router.Radio](d.radios)
 	r.WiFi.Stations = router.ListerFunc[router.Station](d.stations)

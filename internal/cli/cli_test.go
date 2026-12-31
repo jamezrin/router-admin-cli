@@ -21,6 +21,8 @@ type fakeDriver struct {
 	saved    []router.Edit[router.PortForward]
 	leases   *fakeLeases // nil makes leases read-only
 	extra    []router.Extension
+	// extend adds features to the router. Optional.
+	extend func(*router.Router)
 }
 
 func (d *fakeDriver) List(context.Context) ([]router.PortForward, error) { return d.rules, nil }
@@ -66,6 +68,9 @@ func (d *fakeDriver) Open(_ context.Context, _ string, c router.Credentials) (*r
 	}
 	if d.leases != nil {
 		r.Network.Leases, r.Network.StaticDHCP = d.leases, &d.leases.on
+	}
+	if d.extend != nil {
+		d.extend(r)
 	}
 	return r, nil
 }

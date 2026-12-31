@@ -7,8 +7,10 @@ import (
 )
 
 func (a *app) trafficCmd() *cobra.Command {
-	return listCmd(a, "traffic", "Show bytes sent and received per interface",
+	cmd := listCmd(a, "traffic", "Show bytes sent and received per interface",
 		func(r *router.Router) router.Lister[router.Traffic] { return r.Network.Traffic }, trafficTable)
+	cmd.AddCommand(a.sessionsCmd())
+	return cmd
 }
 
 func trafficTable(v []router.Traffic) [][]string {

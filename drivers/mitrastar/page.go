@@ -56,11 +56,33 @@ func (p *page) attr(id, name string) string {
 	return v
 }
 
+// rows returns the text of the cells in each row that follows the table header
+// containing an id.
+func (p *page) rows(header string) [][]string {
+	if !p.has(header) {
+		p.fail("%s not found", header)
+	}
+	var out [][]string
+	p.byID(header).Closest("tr").NextAll().Each(func(_ int, tr *goquery.Selection) {
+		out = append(out, tr.ChildrenFiltered("td").Map(func(_ int, td *goquery.Selection) string { return clean(td.Text()) }))
+	})
+	return out
+}
+
 // input returns the value of a form field.
 func (p *page) input(name string) string {
 	v, ok := p.doc.Find(`input[name="` + name + `"]`).First().Attr("value")
 	if !ok {
 		p.fail("field %s not found", name)
+	}
+	return v
+}
+
+// selected returns the value of the option selected in a list.
+func (p *page) selected(id string) string {
+	v, ok := p.byID(id).Find("option[selected]").Attr("value")
+	if !ok {
+		p.fail("%s has no selected option", id)
 	}
 	return v
 }
