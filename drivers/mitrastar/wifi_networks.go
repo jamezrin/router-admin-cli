@@ -30,6 +30,10 @@ func (d device) allNetworks(ctx context.Context) ([]network, error) {
 		if err != nil {
 			return nil, err
 		}
+		// The router always lists the guest networks, even if they are off.
+		if !p.has(fmt.Sprintf("SSID_MoreAP%s_1", b.moreSuffix)) {
+			p.fail("no guest networks found")
+		}
 		i := 1
 		for ; p.has(fmt.Sprintf("SSID_MoreAP%s_%d", b.moreSuffix, i)); i++ {
 			icon := p.attr(fmt.Sprintf("Active_status_icon%s_%d", b.moreSuffix, i), "src")

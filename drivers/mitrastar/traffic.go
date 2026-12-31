@@ -41,6 +41,9 @@ func (d device) traffic(ctx context.Context) ([]router.Traffic, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !p.has("LAN1_BytesSent") {
+		p.fail("no LAN traffic found")
+	}
 	for i := 1; p.has(fmt.Sprintf("LAN%d_BytesSent", i)); i++ {
 		out = append(out, router.Traffic{
 			Interface:     fmt.Sprintf("LAN%d", i),
