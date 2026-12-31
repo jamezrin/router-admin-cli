@@ -60,8 +60,14 @@ func (Driver) Open(ctx context.Context, baseURL string, cr router.Credentials) (
 	if err != nil {
 		return nil, err
 	}
-	if err := c.login(ctx, cr.Password); err != nil {
+	page, err := c.login(ctx, cr.Password)
+	if err != nil {
 		return nil, err
 	}
-	return newRouter(c.get, c), nil
+	// Other models may read well enough, but writing to them is a gamble.
+	var post postFunc
+	if id, err := identify(page); err == nil && id.Tested {
+		post = c.post
+	}
+	return newRouter(c.get, post, c), nil
 }

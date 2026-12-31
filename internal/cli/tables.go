@@ -119,18 +119,11 @@ func stationTable(v []router.Station) [][]string {
 }
 
 func forwardTable(v []router.PortForward) [][]string {
-	rows := [][]string{{"NAME", "PROTOCOL", "EXTERNAL", "TARGET", "INTERNAL", "ENABLED"}}
+	rows := [][]string{{"ID", "NAME", "PROTOCOL", "EXTERNAL", "TARGET", "INTERNAL", "ENABLED"}}
 	for _, f := range v {
-		rows = append(rows, []string{f.Name, f.Protocol, portRange(f.External), addr(f.Target), portRange(f.Internal), yesNo(f.Enabled)})
+		rows = append(rows, []string{f.ID, f.Name, string(f.Protocol), f.External.String(), addr(f.Target), f.Internal.String(), yesNo(f.Enabled)})
 	}
 	return rows
-}
-
-func portRange(r router.PortRange) string {
-	if r.From == r.To {
-		return strconv.Itoa(int(r.From))
-	}
-	return fmt.Sprintf("%d-%d", r.From, r.To)
 }
 
 func addr(a netip.Addr) string {

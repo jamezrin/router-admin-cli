@@ -40,7 +40,8 @@ func (f ListerFunc[T]) List(ctx context.Context) ([]T, error) { return f(ctx) }
 
 // Router is an open session with a router. Features are grouped by area, and a
 // nil feature is one the router does not support: use Get and List, which turn
-// that into ErrUnsupported.
+// that into ErrUnsupported. A list that can be changed also implements Editor:
+// use Editable to find out.
 type Router struct {
 	System  System
 	Network Network

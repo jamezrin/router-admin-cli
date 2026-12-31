@@ -2,7 +2,7 @@
 
 # router-admin-cli
 
-Read your home router's admin panel from the terminal.
+Use your home router's admin panel from the terminal.
 
 ```console
 $ router-admin detect
@@ -12,7 +12,14 @@ Driver  mitrastar
 Tested  yes
 ```
 
-This version is **read-only**: it logs in, reads and logs out.
+It reads most of what the panel shows, and can change port forwarding rules.
+
+```console
+$ router-admin ports add --name web --target 192.168.1.50 --external 443 --internal 8443
++ web: TCP 443 -> 192.168.1.50 port 8443, enabled
+Make this change? [y/N] y
+Done. The router confirms the change.
+```
 
 ## Supported routers
 
@@ -20,7 +27,8 @@ This version is **read-only**: it logs in, reads and logs out.
 |---|---|---|
 | MitraStar GPT-2742GX4X5 v6 | Movistar Router Smart WiFi 6 Go | `GL_g2.5_100XNT0b23` |
 
-Other MitraStar HGU models may be detected, but are untested.
+Other MitraStar HGU models may be detected, but are untested and therefore
+read-only.
 
 ## Usage
 
@@ -48,12 +56,29 @@ The router is `192.168.1.1` unless you set `--host` or `ROUTER_HOST`. The
 password comes from `--password-file`, `ROUTER_PASSWORD` or a prompt. A rejected
 password is never retried.
 
+### Changing port rules
+
+| Command | Does |
+|---|---|
+| `ports add` | Adds a rule (`--name`, `--target`, `--external`, `--internal`, `--protocol`, `--disabled`) |
+| `ports edit <rule>` | Changes only the fields you give |
+| `ports enable <rule>`, `ports disable <rule>` | Turns a rule on or off |
+| `ports rm <rule>` | Removes a rule |
+
+A rule is given by name or id. Each command shows the change and asks first; use
+`--dry-run` to only check it, or `--yes` to skip the question in scripts.
+
+After writing, the list is read back to confirm that the rule, and nothing else,
+changed. Writes are never retried.
+
 ## Adding a router
 
 - `router/` defines the features and data types, with no knowledge of any model.
 - `drivers/<family>/` implements them for routers that share a protocol. Leave a
   feature nil if the router lacks it. A family is not an ISP: Movistar's Askey
   and MitraStar routers have nothing in common.
+- Lists that can be changed implement `router.Editor`. Leave a model read-only
+  until its writes were tried on real hardware.
 - `cmd/router-admin` lists the drivers.
 
 Drivers must return an error when a page no longer looks as expected, rather

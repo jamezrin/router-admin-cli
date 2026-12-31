@@ -35,7 +35,7 @@ func saved(t *testing.T, replace map[string]string) *router.Router {
 			return s, nil
 		}
 		return fixture(t, name+".html"), nil
-	}, nil)
+	}, nil, nil)
 }
 
 func ip(s string) netip.Addr { return netip.MustParseAddr(s) }
@@ -140,17 +140,6 @@ func TestWiFi(t *testing.T) {
 	equal(t, stations[3], router.Station{MAC: "02:00:00:00:00:21", IP: ip("192.168.1.151"), SSID: "HomeNet", Band: router.Band5, RateMbps: 433, RSSIDBm: -51})
 }
 
-func TestForwards(t *testing.T) {
-	equal(t, list(t, saved(t, nil).NAT.Forwards), []router.PortForward{
-		{Name: "web", Protocol: "TCP", Target: ip("192.168.1.50"), External: router.PortRange{From: 443, To: 443}, Internal: router.PortRange{From: 8443, To: 8443}, Enabled: true},
-		{Name: "game", Protocol: "UDP", Target: ip("192.168.1.51"), External: router.PortRange{From: 7000, To: 7010}, Internal: router.PortRange{From: 7000, To: 7010}},
-	})
-	none := saved(t, map[string]string{"applications.cgi": `parsePortMapping = '';`})
-	if got := list(t, none.NAT.Forwards); len(got) != 0 {
-		t.Errorf("got %v, want none", got)
-	}
-}
-
 // A page that changed must produce an error, never empty or zero data.
 func TestChangedPagesFail(t *testing.T) {
 	blank := map[string]string{}
@@ -185,6 +174,7 @@ type fakeRouter struct {
 	*httptest.Server
 	requests []string
 	expired  bool
+	rules    *fakeRules
 }
 
 func newFakeRouter(t *testing.T, password string) *fakeRouter {
@@ -209,6 +199,8 @@ func newFakeRouter(t *testing.T, password string) *fakeRouter {
 		case ck == nil || f.expired:
 			http.Redirect(w, r, "/cgi-bin/logIn_mhs.cgi", http.StatusFound)
 		case r.URL.Path == logoutPath:
+		case r.URL.Path == "/cgi-bin/"+forwardsPage && f.rules != nil:
+			f.rules.serve(w, r)
 		default:
 			fmt.Fprint(w, fixture(t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
 		}

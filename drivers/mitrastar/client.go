@@ -32,7 +32,7 @@ var (
 	errExpired = errors.New("the router ended the session; is someone else logged in?")
 )
 
-// client speaks the router's HTTP protocol. After login it only issues GETs.
+// client speaks the router's HTTP protocol.
 type client struct {
 	base *url.URL
 	http *http.Client
@@ -98,18 +98,24 @@ func (c *client) get(ctx context.Context, path string) (string, error) {
 	return c.do(ctx, http.MethodGet, path, nil)
 }
 
-// login never retries, so a wrong password costs exactly one attempt.
-func (c *client) login(ctx context.Context, password string) error {
-	page, err := c.get(ctx, loginPath)
+func (c *client) post(ctx context.Context, path string, form url.Values) error {
+	_, err := c.do(ctx, http.MethodPost, path, form)
+	return err
+}
+
+// login never retries, so a wrong password costs exactly one attempt. It
+// returns the login page, which identifies the model.
+func (c *client) login(ctx context.Context, password string) (string, error) {
+	loginPage, err := c.get(ctx, loginPath)
 	if err != nil {
-		return err
+		return "", err
 	}
-	m := sidRe.FindStringSubmatch(page)
+	m := sidRe.FindStringSubmatch(loginPage)
 	if m == nil {
-		return errors.New("login page has no session id; the firmware may have changed")
+		return "", errors.New("login page has no session id; the firmware may have changed")
 	}
 	sum := md5.Sum([]byte(password + ":" + m[1])) // the scheme the router uses
-	page, err = c.do(ctx, http.MethodPost, loginPath, url.Values{
+	page, err := c.do(ctx, http.MethodPost, loginPath, url.Values{
 		"sessionKey":     {""},
 		"submitValue":    {"1"},
 		"fake_syspasswd": {""},
@@ -119,17 +125,17 @@ func (c *client) login(ctx context.Context, password string) error {
 		"Submit":         {"Entrar"},
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	if strings.Contains(page, "logIn_mhs_pw_error.cgi") {
-		return router.ErrBadPassword
+		return "", router.ErrBadPassword
 	}
 	for _, ck := range c.http.Jar.Cookies(c.base) {
 		if ck.Name == sessionCookie && ck.Value != "" {
-			return nil
+			return loginPage, nil
 		}
 	}
-	return errors.New("the router did not start a session; is someone else logged in?")
+	return "", errors.New("the router did not start a session; is someone else logged in?")
 }
 
 // Close logs out. It has its own deadline so that it still runs when the

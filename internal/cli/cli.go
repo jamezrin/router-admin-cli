@@ -37,10 +37,10 @@ func New(drivers []router.Driver) *cobra.Command {
 	a := &app{drivers: drivers}
 	root := &cobra.Command{
 		Use:   "router-admin",
-		Short: "Read your home router's admin panel from the terminal",
-		Long: "Read your home router's admin panel from the terminal.\n\n" +
+		Short: "Use your home router's admin panel from the terminal",
+		Long: "Use your home router's admin panel from the terminal.\n\n" +
 			"The password comes from --password-file, " + envPassword + " or a prompt, in that order.\n" +
-			"This version never changes router settings.",
+			"Only the ports subcommands change settings. They ask first, and accept --dry-run.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -60,6 +60,8 @@ func New(drivers []router.Driver) *cobra.Command {
 		listCmd(a, "networks", "List WiFi networks (keys are never shown)", func(r *router.Router) router.Lister[router.WiFiNetwork] { return r.WiFi.Networks }, networkTable),
 		listCmd(a, "stations", "List devices connected over WiFi", func(r *router.Router) router.Lister[router.Station] { return r.WiFi.Stations }, stationTable),
 	)
+	ports := listCmd(a, "ports", "List and change port forwarding rules", func(r *router.Router) router.Lister[router.PortForward] { return r.NAT.Forwards }, forwardTable)
+	ports.AddCommand(a.portCmds()...)
 	root.AddCommand(
 		a.detectCmd(),
 		getCmd(a, "status", "Show model, firmware, load, fibre and port status", func(r *router.Router) router.Reader[router.Status] { return r.System.Status }, statusTable),
@@ -68,7 +70,7 @@ func New(drivers []router.Driver) *cobra.Command {
 		listCmd(a, "clients", "List devices on the network", func(r *router.Router) router.Lister[router.Client] { return r.Network.Clients }, clientTable),
 		listCmd(a, "leases", "List static DHCP leases", func(r *router.Router) router.Lister[router.StaticLease] { return r.Network.Leases }, leaseTable),
 		listCmd(a, "traffic", "Show bytes sent and received per interface", func(r *router.Router) router.Lister[router.Traffic] { return r.Network.Traffic }, trafficTable),
-		listCmd(a, "ports", "List port forwarding rules", func(r *router.Router) router.Lister[router.PortForward] { return r.NAT.Forwards }, forwardTable),
+		ports,
 		wifi,
 	)
 	return root
@@ -106,31 +108,48 @@ func (a *app) featureCmd(use, short string, read readFunc) *cobra.Command {
 	return &cobra.Command{
 		Use: use, Short: short, Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ctx, cancel := context.WithTimeout(cmd.Context(), a.timeout)
-			defer cancel()
-			base := baseURL(a.host)
-			d, _, err := router.Detect(ctx, a.drivers, base)
-			if err != nil {
-				return fmt.Errorf("%s: %w", a.host, err)
-			}
-			password, err := a.password(cmd.ErrOrStderr())
+			var (
+				v     any
+				table [][]string
+			)
+			err := a.session(cmd, func(ctx context.Context, r *router.Router) (err error) {
+				v, table, err = read(ctx, r)
+				return err
+			})
 			if err != nil {
 				return err
-			}
-			r, err := d.Open(ctx, base, router.Credentials{Password: password})
-			if err != nil {
-				return err
-			}
-			v, table, err := read(ctx, r)
-			if cerr := r.Close(); cerr != nil {
-				fmt.Fprintln(cmd.ErrOrStderr(), "warning: could not log out:", cerr)
-			}
-			if err != nil {
-				return fmt.Errorf("%s: %w", cmd.Name(), err)
 			}
 			return a.print(cmd.OutOrStdout(), v, table)
 		},
 	}
+}
+
+// session logs in, runs f and logs out. The context given to f has the
+// command's timeout.
+func (a *app) session(cmd *cobra.Command, f func(context.Context, *router.Router) error) error {
+	ctx, cancel := context.WithTimeout(cmd.Context(), a.timeout)
+	defer cancel()
+	base := baseURL(a.host)
+	d, _, err := router.Detect(ctx, a.drivers, base)
+	if err != nil {
+		return fmt.Errorf("%s: %w", a.host, err)
+	}
+	password, err := a.password(cmd.Context(), cmd.ErrOrStderr())
+	if err != nil {
+		return err
+	}
+	// Time spent typing the password does not count.
+	ctx, cancel = context.WithTimeout(cmd.Context(), a.timeout)
+	defer cancel()
+	r, err := d.Open(ctx, base, router.Credentials{Password: password})
+	if err != nil {
+		return err
+	}
+	err = f(ctx, r)
+	if cerr := r.Close(); cerr != nil {
+		fmt.Fprintln(cmd.ErrOrStderr(), "warning: could not log out:", cerr)
+	}
+	return err
 }
 
 func (a *app) detectCmd() *cobra.Command {
@@ -150,7 +169,7 @@ func (a *app) detectCmd() *cobra.Command {
 	}
 }
 
-func (a *app) password(prompt io.Writer) (string, error) {
+func (a *app) password(ctx context.Context, prompt io.Writer) (string, error) {
 	if a.passwordFile != "" {
 		b, err := os.ReadFile(a.passwordFile)
 		if err != nil {
@@ -165,13 +184,41 @@ func (a *app) password(prompt io.Writer) (string, error) {
 	if !term.IsTerminal(fd) {
 		return "", fmt.Errorf("no password: use --password-file or %s", envPassword)
 	}
-	fmt.Fprint(prompt, "Router password: ")
-	b, err := term.ReadPassword(fd)
-	fmt.Fprintln(prompt)
+	state, err := term.GetState(fd)
 	if err != nil {
 		return "", err
 	}
-	return nonEmpty(string(b))
+	fmt.Fprint(prompt, "Router password: ")
+	p, err := await(ctx, func() (string, error) {
+		b, err := term.ReadPassword(fd)
+		return string(b), err
+	})
+	fmt.Fprintln(prompt)
+	if err != nil {
+		_ = term.Restore(fd, state) // an interrupted read leaves echo off
+		return "", err
+	}
+	return nonEmpty(p)
+}
+
+// await returns the result of read, or stops waiting for it when ctx is
+// cancelled: reading from a terminal cannot be interrupted.
+func await(ctx context.Context, read func() (string, error)) (string, error) {
+	type result struct {
+		s   string
+		err error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		s, err := read()
+		ch <- result{s, err}
+	}()
+	select {
+	case r := <-ch:
+		return r.s, r.err
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
 }
 
 func nonEmpty(p string) (string, error) {

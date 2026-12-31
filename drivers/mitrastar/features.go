@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -15,8 +16,16 @@ import (
 // fetchFunc returns the page at a path. Tests replace it with saved pages.
 type fetchFunc func(ctx context.Context, path string) (string, error)
 
-func newRouter(fetch fetchFunc, closer io.Closer) *router.Router {
+// postFunc submits a form to a path.
+type postFunc func(ctx context.Context, path string, form url.Values) error
+
+// newRouter returns a read-only router if post is nil.
+func newRouter(fetch fetchFunc, post postFunc, closer io.Closer) *router.Router {
 	d := device{fetch}
+	var forwards router.Lister[router.PortForward] = router.ListerFunc[router.PortForward](d.forwards)
+	if post != nil {
+		forwards = forwardEditor{d, post}
+	}
 	return &router.Router{
 		System: router.System{
 			Status: router.ReaderFunc[router.Status](d.status),
@@ -34,7 +43,7 @@ func newRouter(fetch fetchFunc, closer io.Closer) *router.Router {
 			Stations: router.ListerFunc[router.Station](d.stations),
 		},
 		NAT: router.NAT{
-			Forwards: router.ListerFunc[router.PortForward](d.forwards),
+			Forwards: forwards,
 		},
 		Closer: closer,
 	}
@@ -382,38 +391,4 @@ func (d device) stations(ctx context.Context) ([]router.Station, error) {
 		}
 	}
 	return out, nil
-}
-
-// forwards uses the operator's page because the native table omits the
-// protocol. Rules are "index|name|protocol|ip|wan from|wan to|lan from|lan
-// to|active", joined with "&".
-func (d device) forwards(ctx context.Context) ([]router.PortForward, error) {
-	p, err := d.page(ctx, "applications.cgi")
-	if err != nil {
-		return nil, err
-	}
-	table := p.jsVar("parsePortMapping")
-	if p.err != nil || table == "" {
-		return nil, p.err
-	}
-	var out []router.PortForward
-	for _, rule := range strings.Split(table, "&") {
-		if rule == "" {
-			continue
-		}
-		f := strings.Split(rule, "|")
-		if len(f) != 9 {
-			p.fail("port rule has %d fields instead of 9", len(f))
-			break
-		}
-		out = append(out, router.PortForward{
-			Name:     f[1],
-			Protocol: f[2],
-			Target:   p.addr("port rule target", f[3]),
-			External: router.PortRange{From: p.port(f[4]), To: p.port(f[5])},
-			Internal: router.PortRange{From: p.port(f[6]), To: p.port(f[7])},
-			Enabled:  f[8] == "Yes",
-		})
-	}
-	return out, p.err
 }
