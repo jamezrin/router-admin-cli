@@ -41,8 +41,11 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.Network.Clients = router.ListerFunc[router.Client](d.clients)
 	r.Network.DDNS = ddnsSetting{d.writer("ddns")}
 	r.Network.DDNSStatus = router.ReaderFunc[router.DynamicDNSStatus](d.ddnsStatus)
-	r.Network.LAN = router.ReaderFunc[router.LAN](d.lan)
+	r.Network.LAN = lanSettings{d.writer("lan")}
+	r.Network.LANAliases = aliasEditor{d.writer("lan aliases")}
+	r.Network.LANIPv6 = ipv6Settings{d.writer("lan ipv6")}
 	r.Network.Leases = leaseEditor{d.writer("leases")}
+	r.Network.RenameClient = renameClient{d.writer("clients rename")}
 	r.Network.Routes = router.ListerFunc[router.Route](d.routes)
 	r.Network.StaticDHCP = staticDHCPSwitch{d.writer("leases switch")}
 	r.Network.StaticRoutes = newStaticRouteEditor(d.writer("routes static"))
@@ -101,12 +104,15 @@ func newRouter(d device, closer io.Closer) *router.Router {
 // per line. The profile of a model says which ones it has.
 func (d device) extensions() []router.Extension {
 	return []router.Extension{
+		router.ExtendEditor("conditional-pools", "DHCP ranges for the devices with some vendor id, such as TV decoders", poolEditor{d.writer("extra conditional-pools")}),
 		router.ExtendSetting("connection-mode", "Whether the router shares one Internet connection or hands it to a single computer", connectionMode{d.writer("extra connection-mode")}),
 		router.ExtendEditor("dns-routes", "Domains whose traffic uses a given internet connection", dialogEditor[dnsRoute]{d.writer("extra dns-routes"), dnsRoutes}),
 		router.ExtendSetting("gpon-password", "Password that identifies the router on the fibre network", newGPONSetting(d.writer("extra gpon-password"))),
+		router.ExtendSetting("multicast", "IGMP on the local network, which the operator's TV uses", multicastSettings{d.writer("extra multicast")}),
 		router.ExtendSetting("nat-full-feature", "Let connections use the NAT mode that follows nat-mappings", fullFeatureSetting{d.writer("extra nat-full-feature")}),
 		router.ExtendEditor("nat-mappings", "Fixed translations between local and public addresses", mappingEditor{d.writer("extra nat-mappings")}),
 		router.ExtendSetting("pppoe-passthrough", "Let devices open their own PPPoE connections to the operator", pppoePassthrough{d.writer("extra pppoe-passthrough")}),
+		router.ExtendSetting("rip", "RIP routing on the local network", ripSettings{d.writer("extra rip")}),
 		router.ExtendSetting("snmp", "Communities, traps and SNMPv3 user", snmpSetting{d.writer("extra snmp")}),
 	}
 }

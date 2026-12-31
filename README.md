@@ -12,8 +12,8 @@ Driver  mitrastar
 Tested  yes
 ```
 
-It reads most of what the panel shows, and can change port forwarding rules and
-static DHCP leases.
+It reads most of what the panel shows, and can change port forwarding rules,
+static DHCP leases and the settings of the local network.
 
 ```console
 $ router-admin ports add --name web --target 192.168.1.50 --external 443 --internal 8443
@@ -83,7 +83,8 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `wan show <name>` | One connection in detail: VLAN, MTU, DNS, PPPoE user |
 | `wan tunnel`, `wan tunnel status` | Tunnel between IPv4 and IPv6 |
 | `ddns`, `ddns status` | Dynamic DNS, and its last update |
-| `clients`, `leases` | Devices on the network; static DHCP leases |
+| `lan aliases`, `lan ipv6` | Other addresses of the router; IPv6 on the LAN |
+| `clients`, `leases` | Devices on the network and how they connect; static DHCP leases |
 | `traffic`, `traffic sessions` | Bytes per interface; open NAT sessions per device |
 | `routes` | Active routes |
 | `routes static` | Static routes, IPv4 and IPv6 |
@@ -254,6 +255,29 @@ A wrong value in `wan edit` cuts the Internet, the phone or the TV until you und
 it. You can still reach the router from your network. Save a backup of its
 settings and the output of `wan show` first.
 
+### Changing the local network
+
+| Command | Does |
+|---|---|
+| `lan set` | Changes the router's address (`--ip 192.168.1.1/24`), the DHCP range (`--pool <first>-<last>`), `--lease-time` and `--dns` (`isp`, `router`, `none` or one or two addresses) |
+| `lan dhcp on --pool <first>-<last>` | Makes the router give addresses to the devices |
+| `lan dhcp off` | Stops it, as when another device does it |
+| `lan dhcp relay <server>` | Passes the requests to another DHCP server |
+| `lan aliases add --ip 192.168.2.1/24` | Gives the router another address, for devices of another network. There are also `edit`, `enable`, `disable` and `rm` |
+| `lan ipv6 on`, `lan ipv6 off` | Turns IPv6 on or off on the LAN |
+| `lan ipv6 set` | Changes the prefix, the router's addresses, DHCPv6 and the router announcements: see `lan ipv6 set --help` |
+| `clients rename <mac> <name>` | Changes the name that the router shows for a device |
+
+With another address, the router moves: devices lose their connection until they
+get an address in the new network, and from then on you need `--host`. The DHCP
+range moves with it, and static leases and port rules may need changes.
+
+`clients` takes a device as wired if it is not among the WiFi stations of the
+router, so one behind another access point is wired too.
+
+MitraStar routers have a single alias, and their DHCP range has up to 254
+addresses that only differ in the last number.
+
 ### Extra features
 
 Some features belong to one family of routers. `extra` lists those of yours, and
@@ -316,6 +340,13 @@ router-admin extra add dns-routes domain=example.com netmask=255.255.255.255 int
 router-admin qos queues add --name voice --priority 7
 router-admin qos classes add --name calls --queue voice --ether-type ipv4 --protocol udp --dest-port 5060-5061
 ```
+MitraStar routers have these:
+
+| Name | What it is |
+|---|---|
+| `conditional-pools` | The two DHCP ranges for devices that send some vendor id, such as TV decoders. They cannot be added or removed, only changed or turned off with `enabled=no`, which may erase the range |
+| `multicast` | IGMP, snooping and quick leave, which the operator's TV depends on |
+| `rip` | RIP routing on the local network |
 
 ### How changes are made
 

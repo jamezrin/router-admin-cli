@@ -1,0 +1,75 @@
+<script>
+function addAttend(){
+	var PrefixPVCselecttmp="0";
+	var IP6WanIfname= new Array(
+	  "ppp0.1",
+	  "",
+	  "");
+	var IP6WanName= new Array(
+	  "Internet",
+	  "",
+	  "");
+	var ip6wan_num = 1;
+}
+function frmLoad()
+{
+}
+</script>
+<form name="uiViewIpv6LanForm">
+<input name="getRadvdMode" value="0">
+<input name="getDhcpv6Mode" value="0">
+<input name="RAMOFlagMode" value="0">
+<input name="defaultRoute_isp" value="ppp0.1">
+<input name="isIPv6Supported" value="1">
+<input name="IPv6Enable" value="1">
+<input name="Ipv6linklocalenable" value="1">
+<input name="uiViewIPv6Addr" value="fe80::1">
+<input name="uiViewIPv6Prefix" value="64">
+<input name="identifer_input" value="::1">
+<input name="IPv6LanULAAddr" value="">
+<input name="IPv6globalenable" value="1">
+<input name="StaticIPv6Addr" value="">
+<input name="IPv6PrefixLen" value="64">
+<input name="IPv6PreferredTime" value="3600">
+<input name="IPv6ValidLifeTime" value="43200">
+<input name="uiViewIPv6PrefixRadvd" value="">
+<input name="uiViewIPv6PrefixLenRadvd" value="64">
+<input name="uiPreferredLifetimeRadvd" value="3600">
+<input name="uiValidLifetimeRadvd" value="43200">
+<input name="Address_Pool_start" value="::1000">
+<input name="Address_Pool_end" value="::2000">
+<input name="dhcp6sModeFlag" value="1">
+<input name="uiViewIPv6DHCPPrefix" value="">
+<input name="uiViewIPv6DHCPPrefixLen" value="64">
+<input name="uiPreferredLifetimeDHCP6" value="3600">
+<input name="uiValidLifetimeDHCP6" value="43200">
+<input name="uiPrimaryDNSDHCP6" value="">
+<input name="uiSecondaryDNSDHCP6" value="">
+<input name="Refreshtime" value="43200">
+<input name="AdvSendAdvert" value="on">
+<input name="DelegateStaticRAMOFlag_H" value="0">
+<input name="AdvManagedFlag" value="">
+<input name="AdvOtherConfigFlag" value="">
+<input name="AdvIntervalOpt" value="on">
+<input name="AdvCurHopLimit" value="64">
+<input name="AdvDefaultLifetime" value="60">
+<input name="AdvReachableTime" value="0">
+<input name="AdvRetransTimer" value="0">
+<input name="MinRtrAdvInterval" value="3">
+<input name="MaxRtrAdvInterval" value="600">
+<input name="AdvLinkMTU" value="1492">
+<input name="DAD_Transmits" value="1">
+<input type="radio" name="linklocal_type" value="Yes"><input type="radio" name="linklocal_type" value="No" checked>
+<input type="radio" name="rs_identifer" value="Yes"><input type="radio" name="rs_identifer" value="No" checked>
+<input type="radio" name="IPv6ULAType" value="0"><input type="radio" name="IPv6ULAType" value="1"><input type="radio" name="IPv6ULAType" value="2" checked>
+<input type="radio" name="LanDelegateStaticFlag" value="0"><input type="radio" name="LanDelegateStaticFlag" value="1">
+<select name="IPv6LanAddrAssignModeFlag"><option value="0" selected></option><option value="1"></option></select>
+<select name="IPv6LanDNSAssignModeFlag"><option value="0"></option><option value="1" selected></option></select>
+<input type="radio" name="dhcp6sEnableRadio" value="0"><input type="radio" name="dhcp6sEnableRadio" value="1" checked>
+<input type="radio" name="dhcp6sModeRadio" value="0"><input type="radio" name="dhcp6sModeRadio" value="1" checked><input type="radio" name="dhcp6sModeRadio" value="2">
+<select name="IPv6LanDNSQueryModeFlag"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option></select>
+<input type="radio" name="DelegateStaticRAMOFlag" value="0"><input type="radio" name="DelegateStaticRAMOFlag" value="1">
+<input type="checkbox" name="MLG_IPv6Lan_DecrementLifetime_chk" checked>
+<select name="AdvDefaultPreference"><option value="low"></option><option value="medium" selected></option><option value="high"></option></select>
+<input type="radio" name="MTUDelegateStaticFlag" value="0" checked><input type="radio" name="MTUDelegateStaticFlag" value="1">
+</form>

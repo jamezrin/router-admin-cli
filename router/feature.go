@@ -89,7 +89,13 @@ type Network struct {
 
 	LAN Reader[LAN] `feature:"lan"`
 
+	LANAliases Lister[LANAlias] `feature:"lan aliases"`
+
+	LANIPv6 Reader[LANIPv6] `feature:"lan ipv6"`
+
 	Leases Lister[StaticLease] `feature:"leases"`
+
+	RenameClient Action[ClientName, None] `feature:"clients rename"`
 
 	Routes Lister[Route] `feature:"routes"`
 
