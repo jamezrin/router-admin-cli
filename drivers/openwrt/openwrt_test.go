@@ -44,7 +44,7 @@ func open(t *testing.T, f *fakeRouter) *router.Router {
 	t.Helper()
 	s := httptest.NewServer(f)
 	t.Cleanup(s.Close)
-	r, err := Driver{}.Open(t.Context(), s.URL, router.Credentials{Password: password})
+	r, err := Driver{}.Open(t.Context(), router.Endpoint{URL: s.URL}, router.Credentials{Password: password})
 	if err != nil {
 		t.Fatal(err)
 	}

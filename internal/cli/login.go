@@ -37,12 +37,17 @@ func bind(t target, id router.Identity) binding {
 }
 
 func (a *app) loginCmd() *cobra.Command {
-	var username string
+	var username, fingerprint string
 	cmd := &cobra.Command{
 		Use: "login", Short: "Save a router, and its password in the system keyring", Args: cobra.NoArgs,
 		Long: "Save a router, and its password in the system keyring.\n\n" +
 			"The router is saved under the name given with --router, or as \"" + defaultProfile + "\", which is\n" +
-			"used when no router is chosen. The password is tried once, and only saved if it works.",
+			"used when no router is chosen. The password is tried once, and only saved if it works.\n\n" +
+			"Routers with an https:// address usually sign their own certificate. login shows its\n" +
+			"fingerprint and asks whether to trust it, and from then on only that one is accepted. Without\n" +
+			"a terminal, give the fingerprint that you expect with --fingerprint.",
+		Example: "  router-admin login\n" +
+			"  router-admin login --router attic --host https://192.168.1.2",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			name := a.profileName()
 			if err := checkName(name); err != nil {
@@ -62,13 +67,35 @@ func (a *app) loginCmd() *cobra.Command {
 				t.Username = username
 			}
 			t.Driver = "" // it may be a new router
+			https := strings.HasPrefix(t.Address, "https:")
+			switch {
+			case fingerprint != "" && !https:
+				return errors.New("--fingerprint needs an address that starts with https://")
+			case fingerprint != "":
+				if t.Certificate, err = router.ParseFingerprint(fingerprint); err != nil {
+					return fmt.Errorf("--fingerprint: %w", err)
+				}
+			case !https:
+				t.Certificate = router.Fingerprint{}
+			}
 			var s secret
-			err = a.connect(cmd, t, func(id router.Identity) (string, error) {
+			password := func(id router.Identity) (string, error) {
 				fmt.Fprintf(cmd.ErrOrStderr(), "%s at %s\n", strings.TrimSpace(printable(id.Vendor)+" "+printable(id.Model)), t.Address)
 				p, err := a.password(cmd.Context(), cmd.ErrOrStderr())
 				s = secret{bind(t, id), p}
 				return p, err
-			}, func(context.Context, *router.Router) error { return nil })
+			}
+			try := func() error {
+				return a.connect(cmd, t, password, func(context.Context, *router.Router) error { return nil })
+			}
+			err = try()
+			if ce := certificateError(err); ce != nil && fingerprint == "" {
+				if err := askTrust(cmd, t, ce); err != nil {
+					return err
+				}
+				t.Certificate = ce.Got
+				err = try()
+			}
 			if err != nil {
 				return err
 			}
@@ -90,6 +117,7 @@ func (a *app) loginCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&username, "username", "", "user name, if the router has them")
+	cmd.Flags().StringVar(&fingerprint, "fingerprint", "", "SHA-256 fingerprint of the certificate to trust, instead of asking")
 	return cmd
 }
 
@@ -137,6 +165,7 @@ func (a *app) session(cmd *cobra.Command, f func(context.Context, *router.Router
 		}
 		return a.password(cmd.Context(), cmd.ErrOrStderr())
 	}, f)
+	err = adviseTrust(t, err)
 	if saved && errors.Is(err, router.ErrBadPassword) {
 		// Otherwise the next command would try it again.
 		if ferr := a.forgetPassword(cmd.Context(), t.name); ferr != nil {

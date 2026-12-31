@@ -22,8 +22,8 @@ var modelRe = regexp.MustCompile(`sampleImg_(GPT\w+)`)
 
 func (Driver) Name() string { return "mitrastar" }
 
-func (d Driver) Detect(ctx context.Context, baseURL string) (router.Identity, error) {
-	c, err := newClient(baseURL)
+func (d Driver) Detect(ctx context.Context, e router.Endpoint) (router.Identity, error) {
+	c, err := newClient(e)
 	if err != nil {
 		return router.Identity{}, err
 	}
@@ -47,8 +47,8 @@ func identify(page string) (router.Identity, error) {
 	return router.Identity{Driver: Driver{}.Name(), Vendor: "MitraStar", Model: p.name, Tested: tested}, nil
 }
 
-func (Driver) Open(ctx context.Context, baseURL string, cr router.Credentials) (*router.Router, error) {
-	c, err := newClient(baseURL)
+func (Driver) Open(ctx context.Context, e router.Endpoint, cr router.Credentials) (*router.Router, error) {
+	c, err := newClient(e)
 	if err != nil {
 		return nil, err
 	}

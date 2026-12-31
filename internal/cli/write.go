@@ -233,7 +233,8 @@ func (w writeFlags) unconfirmed() error {
 	return fmt.Errorf("%w: use %s or --dry-run", errNoConfirmation, flag)
 }
 
-func interactive() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
+// interactive reports whether there is someone to ask. Tests replace it.
+var interactive = func() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
 
 // changeResult is the JSON output of commands that change the router.
 type changeResult struct {
@@ -316,14 +317,20 @@ func confirm(ctx context.Context, w io.Writer, in io.Reader, phrase string) erro
 	if phrase != "" {
 		question, accepted = fmt.Sprintf("Type %q to confirm: ", phrase), []string{phrase}
 	}
+	ok, err := ask(ctx, w, in, question, accepted...)
+	if err == nil && !ok {
+		err = errors.New("cancelled; nothing was changed")
+	}
+	return err
+}
+
+// ask reports whether the answer to question is one of accepted.
+func ask(ctx context.Context, w io.Writer, in io.Reader, question string, accepted ...string) (bool, error) {
 	fmt.Fprint(w, question)
 	answer, err := await(ctx, func() (string, error) { return bufio.NewReader(in).ReadString('\n') })
 	if err != nil && !errors.Is(err, io.EOF) {
 		fmt.Fprintln(w)
-		return err
+		return false, err
 	}
-	if slices.Contains(accepted, strings.ToLower(strings.TrimSpace(answer))) {
-		return nil
-	}
-	return errors.New("cancelled; nothing was changed")
+	return slices.Contains(accepted, strings.ToLower(strings.TrimSpace(answer))), nil
 }

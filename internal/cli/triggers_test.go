@@ -15,8 +15,8 @@ type triggerDriver struct {
 	triggers fakeTriggers
 }
 
-func (d *triggerDriver) Open(ctx context.Context, url string, c router.Credentials) (*router.Router, error) {
-	r, err := d.fakeDriver.Open(ctx, url, c)
+func (d *triggerDriver) Open(ctx context.Context, e router.Endpoint, c router.Credentials) (*router.Router, error) {
+	r, err := d.fakeDriver.Open(ctx, e, c)
 	r.NAT.Triggers = &d.triggers
 	return r, err
 }

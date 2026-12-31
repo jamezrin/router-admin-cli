@@ -14,8 +14,8 @@ type natDriver struct {
 	settings fakeNAT
 }
 
-func (d *natDriver) Open(ctx context.Context, url string, c router.Credentials) (*router.Router, error) {
-	r, err := d.fakeDriver.Open(ctx, url, c)
+func (d *natDriver) Open(ctx context.Context, e router.Endpoint, c router.Credentials) (*router.Router, error) {
+	r, err := d.fakeDriver.Open(ctx, e, c)
 	r.NAT.Settings = &d.settings
 	return r, err
 }

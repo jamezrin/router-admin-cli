@@ -19,7 +19,7 @@ func (a *app) detectCmd() *cobra.Command {
 			defer cancel()
 			_, id, err := a.detect(ctx, t)
 			if err != nil {
-				return err
+				return adviseTrust(t, err)
 			}
 			return a.print(cmd.OutOrStdout(), id, [][]string{
 				{"Vendor", id.Vendor}, {"Model", dash(id.Model)}, {"Driver", id.Driver}, {"Tested", yesNo(id.Tested)},

@@ -96,7 +96,7 @@ func TestReopen(t *testing.T) {
 	s := httptest.NewServer(f)
 	defer s.Close()
 	// Opened by name, and then "moved" to the address.
-	r, err := Driver{}.Open(t.Context(), strings.Replace(s.URL, "127.0.0.1", "localhost", 1), router.Credentials{Password: password})
+	r, err := Driver{}.Open(t.Context(), router.Endpoint{URL: strings.Replace(s.URL, "127.0.0.1", "localhost", 1)}, router.Credentials{Password: password})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,12 +119,15 @@ func TestReopen(t *testing.T) {
 
 // Only a write that may have arrived is interrupted.
 func TestInterruptedWrites(t *testing.T) {
-	c, err := newClient("http://127.0.0.1:1")
+	c, err := newClient(router.Endpoint{URL: "http://127.0.0.1:1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := c.post(t.Context(), "/", nil); err == nil || errors.Is(err, router.ErrInterrupted) {
 		t.Errorf("got %v for a refused connection", err)
+	}
+	if err := interrupted("POST", &router.CertificateError{}); errors.Is(err, router.ErrInterrupted) {
+		t.Errorf("got %v for a refused certificate", err)
 	}
 	if err := interrupted("POST", errors.New("EOF")); !errors.Is(err, router.ErrInterrupted) {
 		t.Errorf("got %v for a lost answer", err)

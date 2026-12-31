@@ -27,8 +27,8 @@ type recordDriver struct {
 	pages router.Pages
 }
 
-func (d *recordDriver) Open(ctx context.Context, base string, c router.Credentials) (*router.Router, error) {
-	r, err := d.fakeDriver.Open(ctx, base, c)
+func (d *recordDriver) Open(ctx context.Context, e router.Endpoint, c router.Credentials) (*router.Router, error) {
+	r, err := d.fakeDriver.Open(ctx, e, c)
 	if d.pages != nil {
 		r.Pages = d.pages
 	}

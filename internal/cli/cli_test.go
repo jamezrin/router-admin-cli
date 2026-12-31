@@ -48,11 +48,11 @@ func (d *fakeDriver) Apply(_ context.Context, e router.Edit[router.PortForward])
 
 func (*fakeDriver) Name() string { return "fake" }
 
-func (*fakeDriver) Detect(context.Context, string) (router.Identity, error) {
+func (*fakeDriver) Detect(context.Context, router.Endpoint) (router.Identity, error) {
 	return router.Identity{Driver: "fake", Model: "F1"}, nil
 }
 
-func (d *fakeDriver) Open(_ context.Context, _ string, c router.Credentials) (*router.Router, error) {
+func (d *fakeDriver) Open(_ context.Context, _ router.Endpoint, c router.Credentials) (*router.Router, error) {
 	d.password = c.Password
 	r := &router.Router{
 		Network: router.Network{
