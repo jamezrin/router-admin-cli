@@ -15,33 +15,49 @@ import (
 	"github.com/jamezrin/router-admin-cli/router"
 )
 
-func (d device) clients(ctx context.Context) ([]router.Client, error) {
-	p, err := d.page(ctx, "connection_table_list.cgi")
-	if err != nil {
-		return nil, err
-	}
-	if !p.has("MLG_MACAddress_ConnectionStatus") {
-		p.fail("client table not found")
-	}
-	var out []router.Client
-	for i := 1; p.has(fmt.Sprintf("MLG_MAC_Address_%d", i)); i++ {
-		out = append(out, router.Client{
-			Name: p.optional(fmt.Sprintf("MLG_HostName_%d", i)),
-			MAC:  mac(p.text(fmt.Sprintf("MLG_MAC_Address_%d", i))),
-			IP:   optionalAddr(p.text(fmt.Sprintf("MLG_IP_Address_%d", i))),
-		})
-	}
-	return out, p.err
-}
-
-// The network map is where clients are renamed. It has the same names as the
-// table of clients.
+// The network map is where clients are renamed. The table of clients,
+// connection_table_list.cgi, has the same ones but keeps their first names.
 const (
 	mapPage     = "network_map.cgi"
 	mapListPage = "network_map_draw.cgi"
 )
 
 var mapRe = regexp.MustCompile(`^showElement\('([^']*)',(\d+),'([^']*)','([^']*)',\s*(\d+)\)`)
+
+// mapEntry is a client as the network map has it.
+type mapEntry struct{ name, kind, ip, mac, index string }
+
+func (d device) networkMap(ctx context.Context) ([]mapEntry, error) {
+	p, err := d.page(ctx, mapListPage)
+	if err != nil {
+		return nil, err
+	}
+	if p.doc.Find(".cssTr").Length() == 0 {
+		p.fail("network map not found")
+	}
+	var out []mapEntry
+	p.doc.Find("img[onclick]").Each(func(_ int, s *goquery.Selection) {
+		m := mapRe.FindStringSubmatch(s.AttrOr("onclick", ""))
+		if m == nil {
+			p.fail("device of the network map not recognised")
+			return
+		}
+		out = append(out, mapEntry{m[1], m[2], m[3], m[4], m[5]})
+	})
+	return out, p.err
+}
+
+func (d device) clients(ctx context.Context) ([]router.Client, error) {
+	entries, err := d.networkMap(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []router.Client
+	for _, e := range entries {
+		out = append(out, router.Client{Name: clean(e.name), MAC: mac(e.mac), IP: optionalAddr(e.ip)})
+	}
+	return out, nil
+}
 
 // renameClient implements router.Action.
 type renameClient struct{ writer }
@@ -80,33 +96,20 @@ func (r renameClient) prepare(ctx context.Context, in router.ClientName) (url.Va
 	if err := checkClientName(in.Name); err != nil {
 		return nil, err
 	}
-	p, err := r.page(ctx, mapListPage)
+	entries, err := r.networkMap(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var form url.Values
-	devices := p.doc.Find("img[onclick]")
-	if devices.Length() == 0 {
-		p.fail("network map not found")
-	}
-	devices.Each(func(_ int, s *goquery.Selection) {
-		m := mapRe.FindStringSubmatch(s.AttrOr("onclick", ""))
-		if m == nil {
-			p.fail("device of the network map not recognised")
-			return
-		}
-		if mac(m[4]) == mac(in.MAC) {
+	for _, e := range entries {
+		if mac(e.mac) == mac(in.MAC) {
 			// The type of device is sent as it was.
-			form = url.Values{
+			return url.Values{
 				"sessionKey": {""}, "submitSave": {"1"},
-				"DevIpaddr": {m[3]}, "DevName": {in.Name}, "DevSelect": {m[2]}, "MACaddr": {m[4]}, "clientIndex": {m[5]},
-			}
+				"DevIpaddr": {e.ip}, "DevName": {in.Name}, "DevSelect": {e.kind}, "MACaddr": {e.mac}, "clientIndex": {e.index},
+			}, nil
 		}
-	})
-	if p.err == nil && form == nil {
-		return nil, fmt.Errorf("the router does not know any device with the MAC address %q", in.MAC)
 	}
-	return form, p.err
+	return nil, fmt.Errorf("the router does not know any device with the MAC address %q", in.MAC)
 }
 
 // checkClientName is stricter than the panel, which checks nothing and writes

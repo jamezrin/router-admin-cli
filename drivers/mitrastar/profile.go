@@ -30,6 +30,7 @@ var gpt2742gx4x5v6 = profile{
 	name: "GPT-2742GX4X5 v6",
 	tested: map[string][]string{
 		"GL_g2.5_100XNT0b23": {
+			"clients rename",
 			"extra dns-routes",
 			"firewall filters",
 			"leases",

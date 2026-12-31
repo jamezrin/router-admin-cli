@@ -245,8 +245,8 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.wan.serve(w, r)
 	case r.URL.Path == "/cgi-bin/"+mapPage:
 		f.names.post(r)
-	case r.URL.Path == "/cgi-bin/connection_table_list.cgi":
-		fmt.Fprint(w, f.names.table(fixture(f.t, "connection_table_list.cgi.html")))
+	case r.URL.Path == "/cgi-bin/"+mapListPage:
+		fmt.Fprint(w, f.names.page(fixture(f.t, "network_map_draw.cgi.html")))
 	case f.lan[path.Base(r.URL.Path)] != nil:
 		f.lan[path.Base(r.URL.Path)].serve(w, r)
 	case r.Method == http.MethodPost:
