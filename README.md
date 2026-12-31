@@ -100,6 +100,9 @@ other rule or lease of the list was affected. Writes are never retried.
   `router.Setting`. Leave a model read-only
   until its writes were tried on real hardware.
 - `cmd/router-admin` lists the drivers.
+- `router/drivertest` checks what every driver must do, such as logging out, never
+  retrying a password or a write, and noticing ignored writes. Call it from the
+  driver's tests with a fake router.
 
 Drivers must return an error when a page no longer looks as expected, rather
 than empty data. Test them against saved pages in `testdata/`, and replace every

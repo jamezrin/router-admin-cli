@@ -3,7 +3,6 @@ package mitrastar
 import (
 	"context"
 	"crypto/md5"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,9 +14,10 @@ import (
 	"testing"
 
 	"github.com/jamezrin/router-admin-cli/router"
+	"github.com/jamezrin/router-admin-cli/router/drivertest"
 )
 
-func fixture(t *testing.T, name string) string {
+func fixture(t testing.TB, name string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {
@@ -129,153 +129,86 @@ func TestWiFi(t *testing.T) {
 	equal(t, stations[3], router.Station{MAC: "02:00:00:00:00:21", IP: ip("192.168.1.151"), SSID: "HomeNet", Band: router.Band5, RateMbps: 433, RSSIDBm: -51})
 }
 
-// A page that changed must produce an error, never empty or zero data.
-func TestChangedPagesFail(t *testing.T) {
-	blank := map[string]string{}
-	files, err := os.ReadDir("testdata")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range files {
-		blank[strings.TrimSuffix(f.Name(), ".html")] = "<html></html>"
-	}
-	r, ctx := saved(t, blank), t.Context()
-	errs := map[string]error{}
-	_, errs["status"] = r.System.Status.Get(ctx)
-	_, errs["lan"] = r.Network.LAN.Get(ctx)
-	_, errs["wan"] = r.Network.WAN.List(ctx)
-	_, errs["clients"] = r.Network.Clients.List(ctx)
-	_, errs["leases"] = r.Network.Leases.List(ctx)
-	_, errs["staticDHCP"] = r.Network.StaticDHCP.Get(ctx)
-	_, errs["traffic"] = r.Network.Traffic.List(ctx)
-	_, errs["radios"] = r.WiFi.Radios.List(ctx)
-	_, errs["networks"] = r.WiFi.Networks.List(ctx)
-	_, errs["stations"] = r.WiFi.Stations.List(ctx)
-	_, errs["forwards"] = r.NAT.Forwards.List(ctx)
-	for name, err := range errs {
-		if err == nil {
-			t.Errorf("%s: no error for an unrecognised page", name)
-		}
-	}
-}
-
-// fakeRouter imitates the login protocol and records every request.
+// fakeRouter imitates the login protocol and serves the saved pages.
 type fakeRouter struct {
-	*httptest.Server
-	requests []string
-	expired  bool
-	rules    *fakeRules
-	leases   *fakeLeases
+	t       testing.TB
+	expired bool
+	rules   *fakeRules
+	leases  *fakeLeases
 }
 
-func newFakeRouter(t *testing.T, password string) *fakeRouter {
-	f := &fakeRouter{}
-	login := fixture(t, "login.html")
-	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f.requests = append(f.requests, r.Method+" "+r.URL.Path)
-		if !strings.HasPrefix(r.Referer(), f.URL) {
-			w.WriteHeader(http.StatusForbidden)
+const password = "s3cret"
+
+func newFakeRouter(t testing.TB) *fakeRouter {
+	return &fakeRouter{t: t, rules: newFakeRules(), leases: newFakeLeases()}
+}
+
+func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !strings.HasPrefix(r.Referer(), "http://"+r.Host) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	ck, _ := r.Cookie(sessionCookie)
+	switch {
+	case kind(r) == drivertest.Login:
+		if r.FormValue("syspasswd") != fmt.Sprintf("%x", md5.Sum([]byte(password+":4044247a"))) {
+			fmt.Fprint(w, `window.parent.location.href="/cgi-bin/logIn_mhs_pw_error.cgi";`)
 			return
 		}
-		ck, _ := r.Cookie(sessionCookie)
-		switch {
-		case r.URL.Path == "/" && r.Method == http.MethodPost:
-			if r.FormValue("syspasswd") != fmt.Sprintf("%x", md5.Sum([]byte(password+":4044247a"))) {
-				fmt.Fprint(w, `window.parent.location.href="/cgi-bin/logIn_mhs_pw_error.cgi";`)
-				return
-			}
-			http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "abc", Path: "/"})
-		case r.URL.Path == "/":
-			fmt.Fprint(w, login)
-		case ck == nil || f.expired:
-			http.Redirect(w, r, "/cgi-bin/logIn_mhs.cgi", http.StatusFound)
-		case r.URL.Path == logoutPath:
-		case r.URL.Path == "/cgi-bin/"+forwardsPage && f.rules != nil:
-			f.rules.serve(w, r)
-		case f.leases != nil && f.leases.serves(r.URL.Path):
-			f.leases.serve(w, r)
-		default:
-			fmt.Fprint(w, fixture(t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
-		}
-	}))
-	t.Cleanup(f.Close)
-	return f
+		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "abc", Path: "/"})
+	case r.URL.Path == loginPath:
+		fmt.Fprint(w, fixture(f.t, "login.html"))
+	case ck == nil || f.expired:
+		http.Redirect(w, r, "/cgi-bin/logIn_mhs.cgi", http.StatusFound)
+	case r.URL.Path == logoutPath:
+	case r.URL.Path == "/cgi-bin/"+forwardsPage:
+		f.rules.serve(w, r)
+	case f.leases.serves(r.URL.Path):
+		f.leases.serve(w, r)
+	default:
+		fmt.Fprint(w, fixture(f.t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
+	}
 }
 
-func TestSession(t *testing.T) {
-	f := newFakeRouter(t, "s3cret")
-	id, err := Driver{}.Detect(t.Context(), f.URL)
+func kind(r *http.Request) drivertest.Kind {
+	switch {
+	case r.URL.Path == loginPath && r.Method == http.MethodPost:
+		return drivertest.Login
+	case r.URL.Path == logoutPath:
+		return drivertest.Logout
+	case r.Method == http.MethodGet:
+		return drivertest.Read
+	}
+	return drivertest.Write
+}
+
+// open logs in to f.
+func open(t *testing.T, f *fakeRouter) *router.Router {
+	t.Helper()
+	s := httptest.NewServer(f)
+	t.Cleanup(s.Close)
+	r, err := Driver{}.Open(t.Context(), s.URL, router.Credentials{Password: password})
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, id, router.Identity{Driver: "mitrastar", Vendor: "MitraStar", Model: "GPT-2742GX4X5 v6", Tested: true})
+	return r
+}
 
-	r, err := Driver{}.Open(t.Context(), f.URL, router.Credentials{Password: "s3cret"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	get(t, r.System.Status)
-	get(t, r.Network.LAN)
-	list(t, r.Network.WAN)
-	list(t, r.Network.Clients)
-	list(t, r.Network.Leases)
-	get(t, r.Network.StaticDHCP)
-	list(t, r.Network.Traffic)
-	list(t, r.WiFi.Radios)
-	list(t, r.WiFi.Stations)
-	list(t, r.NAT.Forwards)
-	if err := r.Close(); err != nil {
-		t.Fatal(err)
-	}
-	posts := 0
-	for _, req := range f.requests {
-		if !strings.HasPrefix(req, "GET ") {
-			posts++
+var suite = drivertest.Suite{
+	Driver: Driver{},
+	New: func(t testing.TB) drivertest.Fake {
+		f := newFakeRouter(t)
+		f.rules.upnp = "80|console|UDP|192.168.1.70|3074|3074|3074|3074|Yes"
+		return drivertest.Fake{
+			Handler:      f,
+			Kind:         kind,
+			Expire:       func() { f.expired = true },
+			IgnoreWrites: func() { f.rules.ignore, f.leases.ignore = true, true },
 		}
-	}
-	if posts != 1 {
-		t.Errorf("got %d non-GET requests, want only the login: %v", posts, f.requests)
-	}
-	if last := f.requests[len(f.requests)-1]; last != "GET "+logoutPath {
-		t.Errorf("last request was %s, want logout", last)
-	}
+	},
+	Credentials: router.Credentials{Password: password},
+	Identity:    router.Identity{Driver: "mitrastar", Vendor: "MitraStar", Model: "GPT-2742GX4X5 v6", Tested: true},
+	Expired:     errExpired,
 }
 
-func TestWrongPasswordTriesOnce(t *testing.T) {
-	f := newFakeRouter(t, "s3cret")
-	_, err := Driver{}.Open(t.Context(), f.URL, router.Credentials{Password: "wrong"})
-	if !errors.Is(err, router.ErrBadPassword) {
-		t.Errorf("got %v, want ErrBadPassword", err)
-	}
-	equal(t, f.requests, []string{"GET /", "POST /"})
-}
-
-func TestExpiredSession(t *testing.T) {
-	f := newFakeRouter(t, "s3cret")
-	r, err := Driver{}.Open(t.Context(), f.URL, router.Credentials{Password: "s3cret"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.expired = true
-	if _, err := r.Network.WAN.List(t.Context()); !errors.Is(err, errExpired) {
-		t.Errorf("got %v, want errExpired", err)
-	}
-	if err := r.Close(); err != nil {
-		t.Errorf("closing an expired session: %v", err)
-	}
-}
-
-func TestDetectOtherRouter(t *testing.T) {
-	for name, h := range map[string]http.HandlerFunc{
-		"other page": func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "<title>LuCI</title>") },
-		"redirect":   func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/login", http.StatusFound) },
-		"forbidden":  func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) },
-	} {
-		s := httptest.NewServer(h)
-		_, _, err := router.Detect(t.Context(), []router.Driver{Driver{}}, s.URL)
-		s.Close()
-		if !errors.Is(err, router.ErrNotDetected) {
-			t.Errorf("%s: got %v, want ErrNotDetected", name, err)
-		}
-	}
-}
+func TestDriver(t *testing.T) { drivertest.Run(t, suite) }

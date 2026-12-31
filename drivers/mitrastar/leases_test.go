@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jamezrin/router-admin-cli/router"
+	"github.com/jamezrin/router-admin-cli/router/drivertest"
 )
 
 var (
@@ -93,13 +94,9 @@ func (f *fakeLeases) table() string {
 
 func openLeases(t *testing.T, f *fakeLeases) *router.Router {
 	t.Helper()
-	s := newFakeRouter(t, "s3cret")
+	s := newFakeRouter(t)
 	s.leases = f
-	r, err := Driver{}.Open(t.Context(), s.URL, router.Credentials{Password: "s3cret"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
+	return open(t, s)
 }
 
 func leaseEditorOf(t *testing.T, f *fakeLeases) router.Editor[router.StaticLease] {
@@ -134,25 +131,31 @@ func TestLeases(t *testing.T) {
 	}
 }
 
+var (
+	moved      = lease(nas, func(l *router.StaticLease) { l.IP = ip("192.168.1.50"); l.Enabled = false })
+	leaseEdits = map[string]leaseEdit{
+		"add":     {After: &camera},
+		"replace": {Before: &nas, After: moved},
+		"remove":  {Before: &nas},
+	}
+)
+
 func TestSaveLeases(t *testing.T) {
-	added := *lease(camera, func(l *router.StaticLease) { l.ID = "3" })
-	moved := *lease(nas, func(l *router.StaticLease) { l.IP = ip("192.168.1.50"); l.Enabled = false })
 	for name, tc := range map[string]struct {
-		edit leaseEdit
 		want []router.StaticLease
 		form string
 	}{
-		"add": {leaseEdit{After: &camera}, []router.StaticLease{nas, printer, added},
+		"add": {[]router.StaticLease{nas, printer, *lease(camera, func(l *router.StaticLease) { l.ID = "3" })},
 			"IpAddr=192.168.1.133&MACAddr=02%3A00%3A00%3A00%3A00%3ACC&active=1&addFlag=1&delnum=NULL&editFlag=0&editNum=&emptyEntry=21"},
-		"replace": {leaseEdit{Before: &nas, After: &moved}, []router.StaticLease{moved, printer},
+		"replace": {[]router.StaticLease{*moved, printer},
 			"IpAddr=192.168.1.50&MACAddr=02%3A00%3A00%3A00%3A00%3AAA&active=0&addFlag=0&delnum=NULL&editFlag=1&editNum=1"},
-		"remove": {leaseEdit{Before: &nas}, []router.StaticLease{*lease(printer, func(l *router.StaticLease) { l.ID = "1" })},
+		"remove": {[]router.StaticLease{*lease(printer, func(l *router.StaticLease) { l.ID = "1" })},
 			"addFlag=0&delnum=1&editFlag=0"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFakeLeases()
 			ed := leaseEditorOf(t, f)
-			if err := router.Save(t.Context(), ed, tc.edit); err != nil {
+			if err := router.Save(t.Context(), ed, leaseEdits[name]); err != nil {
 				t.Fatal(err)
 			}
 			equal(t, list(t, ed), tc.want)
@@ -161,36 +164,25 @@ func TestSaveLeases(t *testing.T) {
 	}
 }
 
-func TestRefusedLeasesWriteNothing(t *testing.T) {
+func TestLeaseEditor(t *testing.T) {
+	t.Parallel()
 	add := func(change func(*router.StaticLease)) leaseEdit { return leaseEdit{After: lease(camera, change)} }
-	for name, tc := range map[string]struct {
-		edit leaseEdit
-		want string
-	}{
-		"empty":            {leaseEdit{}, "empty edit"},
-		"stale":            {leaseEdit{Before: lease(nas, func(l *router.StaticLease) { l.IP = ip("192.168.1.60") })}, router.ErrStale.Error()},
-		"bad mac":          {add(func(l *router.StaticLease) { l.MAC = "nope" }), "not a MAC"},
-		"long mac":         {add(func(l *router.StaticLease) { l.MAC = "02:00:00:00:00:00:00:01" }), "not a MAC"},
-		"multicast mac":    {add(func(l *router.StaticLease) { l.MAC = "01:00:5e:00:00:01" }), "single device"},
-		"zero mac":         {add(func(l *router.StaticLease) { l.MAC = "00:00:00:00:00:00" }), "single device"},
-		"used mac":         {add(func(l *router.StaticLease) { l.MAC = nas.MAC }), "already has a lease"},
-		"used ip":          {add(func(l *router.StaticLease) { l.IP = nas.IP }), "already reserved"},
-		"below pool":       {add(func(l *router.StaticLease) { l.IP = ip("192.168.1.32") }), "DHCP range, 192.168.1.33 - 192.168.1.133"},
-		"above pool":       {add(func(l *router.StaticLease) { l.IP = ip("192.168.1.134") }), "DHCP range"},
-		"ipv6":             {add(func(l *router.StaticLease) { l.IP = ip("fe80::1") }), "DHCP range"},
-		"clash on replace": {leaseEdit{Before: &nas, After: lease(nas, func(l *router.StaticLease) { l.IP = printer.IP })}, "already reserved"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			f := newFakeLeases()
-			err := router.Save(t.Context(), leaseEditorOf(t, f), tc.edit)
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("got %v, want %q", err, tc.want)
-			}
-			if len(f.forms) != 0 {
-				t.Errorf("wrote %v", f.forms)
-			}
-		})
-	}
+	drivertest.RunEditor(t, suite, func(r *router.Router) router.Lister[router.StaticLease] { return r.Network.Leases }, drivertest.Edits[router.StaticLease]{
+		Valid: leaseEdits,
+		Stale: leaseEdit{Before: lease(nas, func(l *router.StaticLease) { l.IP = ip("192.168.1.60") })},
+		Refused: map[string]drivertest.Refusal[router.StaticLease]{
+			"empty":            {Edit: leaseEdit{}, Want: "empty edit"},
+			"bad mac":          {Edit: add(func(l *router.StaticLease) { l.MAC = "nope" }), Want: "not a MAC"},
+			"long mac":         {Edit: add(func(l *router.StaticLease) { l.MAC = "02:00:00:00:00:00:00:01" }), Want: "not a MAC"},
+			"multicast mac":    {Edit: add(func(l *router.StaticLease) { l.MAC = "01:00:5e:00:00:01" }), Want: "single device"},
+			"zero mac":         {Edit: add(func(l *router.StaticLease) { l.MAC = "00:00:00:00:00:00" }), Want: "single device"},
+			"used mac":         {Edit: add(func(l *router.StaticLease) { l.MAC = nas.MAC }), Want: "already has a lease"},
+			"used ip":          {Edit: add(func(l *router.StaticLease) { l.IP = nas.IP }), Want: "already reserved"},
+			"below pool":       {Edit: add(func(l *router.StaticLease) { l.IP = ip("192.168.1.32") }), Want: "DHCP range, 192.168.1.33 - 192.168.1.133"},
+			"above pool":       {Edit: add(func(l *router.StaticLease) { l.IP = ip("192.168.1.134") }), Want: "DHCP range"},
+			"ipv6":             {Edit: add(func(l *router.StaticLease) { l.IP = ip("fe80::1") }), Want: "DHCP range"},
+			"clash on replace": {Edit: leaseEdit{Before: &nas, After: lease(nas, func(l *router.StaticLease) { l.IP = printer.IP })}, Want: "already reserved"},
+		}})
 }
 
 func TestFullLeaseTable(t *testing.T) {
@@ -210,45 +202,30 @@ func TestFullLeaseTable(t *testing.T) {
 	}
 }
 
+var (
+	switchOff = router.StaticDHCP{}
+	switchOn  = router.StaticDHCP{Enabled: true}
+	turnOn    = router.Edit[router.StaticDHCP]{Before: &switchOff, After: &switchOn}
+)
+
 func TestStaticDHCPSwitch(t *testing.T) {
-	off, on := router.StaticDHCP{}, router.StaticDHCP{Enabled: true}
+	t.Parallel()
+	drivertest.RunSetting(t, suite, func(r *router.Router) router.Reader[router.StaticDHCP] { return r.Network.StaticDHCP }, drivertest.Edits[router.StaticDHCP]{
+		Valid: map[string]router.Edit[router.StaticDHCP]{"turn on": turnOn},
+		Stale: router.Edit[router.StaticDHCP]{Before: &switchOn, After: &switchOff},
+	})
+}
+
+func TestTurnOnStaticDHCP(t *testing.T) {
 	f := newFakeLeases()
 	s, err := router.Changeable(openLeases(t, f).Network.StaticDHCP)
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, get[router.StaticDHCP](t, s), off)
-	if err := router.SaveSetting(t.Context(), s, router.Edit[router.StaticDHCP]{Before: &on, After: &off}); !errors.Is(err, router.ErrStale) {
-		t.Errorf("got %v, want ErrStale", err)
-	}
-	if err := router.SaveSetting(t.Context(), s, router.Edit[router.StaticDHCP]{Before: &off, After: &on}); err != nil {
+	equal(t, get[router.StaticDHCP](t, s), switchOff)
+	if err := router.SaveSetting(t.Context(), s, turnOn); err != nil {
 		t.Fatal(err)
 	}
-	equal(t, get[router.StaticDHCP](t, s), on)
+	equal(t, get[router.StaticDHCP](t, s), switchOn)
 	equal(t, f.forms, []string{"delnum=NULL&staticDhcpEnable=1"})
-}
-
-func TestIgnoredLeaseWritesAreNoticed(t *testing.T) {
-	t.Parallel()
-	off, on := router.StaticDHCP{}, router.StaticDHCP{Enabled: true}
-	for name, save := range map[string]func(*testing.T, *router.Router) error{
-		"lease": func(t *testing.T, r *router.Router) error {
-			return router.Save(t.Context(), r.Network.Leases.(router.Editor[router.StaticLease]), leaseEdit{After: &camera})
-		},
-		"switch": func(t *testing.T, r *router.Router) error {
-			return router.SaveSetting(t.Context(), r.Network.StaticDHCP.(router.Setting[router.StaticDHCP]), router.Edit[router.StaticDHCP]{Before: &off, After: &on})
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			f := newFakeLeases()
-			f.ignore = true
-			if err := save(t, openLeases(t, f)); !errors.Is(err, router.ErrUnverified) {
-				t.Errorf("got %v, want ErrUnverified", err)
-			}
-			if len(f.forms) != 1 {
-				t.Errorf("wrote %d times, want 1", len(f.forms))
-			}
-		})
-	}
 }
