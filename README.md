@@ -101,6 +101,7 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `upnp`, `dmz`, `nat`, `nat sip-alg` | UPnP; the DMZ host; NAT loopback; SIP ALG |
 | `ports ipv6` | Ports of devices open over IPv6 |
 | `firewall`, `firewall policies`, `firewall dos` | Firewall, what it does by default, protection against floods |
+| `firewall rules` | Rules of the IPv4 firewall, in order, also of one `--direction` |
 | `firewall filters` | Devices blocked or allowed by MAC address |
 | `parental` | Times at which devices are blocked |
 | `ping <host>`, `traceroute <host>` | A test run from the router, not from your computer (`-6` for IPv6) |
@@ -268,6 +269,8 @@ enough for that: it needs `--allow-disconnect` too.
 | `firewall on`, `firewall off` | Turns the firewall on or off |
 | `firewall dos on`, `firewall dos off` | Turns the protection against floods on or off |
 | `firewall dos limits` | Changes its limits (`--tcp`, `--udp`, `--icmp`, `--icmp-redirect`, `--log`) |
+| `firewall rules add` | Adds a rule (`--direction`, `--name`, `--action`, `--protocol`, `--icmp-type`, `--source`, `--source-port`, `--dest`, `--dest-port`, `--reject-with`), last or at a `--position` |
+| `firewall rules edit <rule>` | Changes the given fields of a rule, also with `enable`, `disable` and `rm` |
 | `firewall filters add --mac <mac>` | Adds a device to the list, which can also be changed with `edit`, `enable`, `disable` and `rm` |
 | `firewall filters mode off\|deny\|allow` | Ignores the list, blocks its devices, or blocks all the others |
 | `parental add` | Blocks a device at certain times (`--device`, `--days`, `--from`, `--to`, `--name`) |
@@ -277,6 +280,10 @@ enough for that: it needs `--allow-disconnect` too.
 Changes that expose your network or may block your own computer say so before
 asking. MitraStar routers have some limits of their own:
 
+- Firewall rules cannot be moved: remove one and add it at another `--position`.
+  Those that came with the router may be what your operator uses to manage it.
+- `firewall rules` takes some seconds, as the router shows one direction at a
+  time. IPv6 rules are only in `ports ipv6`.
 - The filter mode is saved together with a filter, so add one first. They refuse
   the `allow` mode unless your own computer is in the list.
 - An IPv6 port rule can only be turned on or off: to change it, remove it and

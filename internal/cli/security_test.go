@@ -62,6 +62,8 @@ type fakeSecurity struct {
 	filters  memoryList[router.MACFilter]
 	parental memoryList[router.ParentalRule]
 	ipv6     memoryList[router.IPv6Port]
+	policies []router.FirewallPolicy
+	rules    orderedList[router.FirewallRule]
 }
 
 func newFakeSecurity() *fakeSecurity {
@@ -73,12 +75,25 @@ func newFakeSecurity() *fakeSecurity {
 	f.parental.items = []router.ParentalRule{{ID: "1", Name: "tablet", MAC: "02:00:00:00:00:aa", Days: router.Monday, From: 60, To: 120}}
 	f.ipv6.items = []router.IPv6Port{{ID: "1.1", Name: "web", Protocol: router.TCP, Target: netip.MustParseAddr("2001:db8::50"),
 		Ports: router.PortRange{From: 443, To: 443}, Action: router.FirewallAllow, Enabled: true}}
+	f.policies = []router.FirewallPolicy{
+		{ID: "1", IPVersion: 4, Interface: "br0", Direction: "in", Action: router.FirewallAllow, Rules: 1},
+		{ID: "2", IPVersion: 4, Interface: "ppp0", Direction: "in", Action: router.FirewallDrop, Rules: 1},
+		{ID: "3", IPVersion: 4, Interface: "ppp0", Direction: "out", Action: router.FirewallAllow},
+		{ID: "4", IPVersion: 6, Interface: "ppp0", Direction: "in", Action: router.FirewallDrop, Rules: 5},
+	}
+	f.rules.items = []router.FirewallRule{
+		{ID: "br0I4.1", Name: "guest", Interface: "br0", Direction: "in", Protocol: router.ICMP, ICMPType: "any",
+			Source: netip.MustParsePrefix("192.168.1.66/32"), Action: router.FirewallReject, RejectWith: "tcp-reset", Enabled: true},
+		{ID: "ppp0I4.1", Name: "manage", Interface: "ppp0", Direction: "in", Protocol: router.TCP,
+			Source: netip.MustParsePrefix("203.0.113.0/25"), DestinationPorts: router.PortRange{From: 443, To: 443}, Action: router.FirewallAllow},
+	}
 	return f
 }
 
 func (f *fakeSecurity) driver() *fakeDriver {
 	return &fakeDriver{security: router.Security{
 		Firewall: &f.firewall, DoS: &f.dos, MACFilterMode: &f.mode, MACFilters: &f.filters, Parental: &f.parental, IPv6Ports: &f.ipv6,
+		Policies: router.ListerFunc[router.FirewallPolicy](func(context.Context) ([]router.FirewallPolicy, error) { return f.policies, nil }), Rules: &f.rules,
 	}}
 }
 
@@ -89,7 +104,11 @@ func TestSecurityTables(t *testing.T) {
 		"firewall filters": {"3   02:00:00:00:00:aa  LAN        in         yes", "filter mode: deny (the devices listed are blocked)"},
 		"parental":         {"1   tablet  02:00:00:00:00:aa  mon   01:00  02:00"},
 		"parental --json":  {`"days": "mon"`, `"from": "01:00"`},
-		"ports ipv6":       {"1.1  web   allow   TCP       443    2001:db8::50  from the internet  yes"},
+		"firewall rules": {"br0-in     1         br0I4.1   guest   reject with tcp-reset  ICMP any from 192.168.1.66           yes",
+			"ppp0-in    1         ppp0I4.1  manage  allow                  TCP from 203.0.113.0/25 to port 443  no"},
+		"firewall rules --direction ppp0-in --json":  {`"id": "ppp0I4.1"`, `"source": "203.0.113.0/25"`},
+		"firewall rules --direction ppp0-out --json": {"[]"},
+		"ports ipv6": {"1.1  web   allow   TCP       443    2001:db8::50  from the internet  yes"},
 	} {
 		out, err := runOn(t, newFakeSecurity().driver(), strings.Fields(command)...)
 		for _, w := range want {
@@ -118,6 +137,12 @@ func TestSecurityChanges(t *testing.T) {
 		{"ports ipv6 edit web --port 8000-8001", "+ web: allow TCP port 8000-8001 of 2001:db8::50, enabled\n"},
 		{"ports ipv6 disable web", "+ web: allow TCP port 8000-8001 of 2001:db8::50, disabled\n"},
 		{"ports ipv6 rm web", "- web"},
+		{"firewall rules add --direction br0-in --name a --action drop --source 192.0.2.0/24 --source-port 5-6 --protocol both --dest any", "+ a: drop TCP+UDP from 192.0.2.0/24 port 5-6, br0-in, enabled\n"},
+		{"firewall rules edit manage --protocol icmp", "+ manage: allow ICMP any from 203.0.113.0/25, ppp0-in, disabled\n"},
+		{"firewall rules edit guest --action drop --protocol tcp --source any", "+ guest: drop TCP, br0-in, enabled\n"},
+		{"firewall rules enable manage", "ppp0-in, enabled\n"},
+		{"firewall rules disable ppp0I4.1", "ppp0-in, disabled\n"},
+		{"firewall rules rm guest", "- guest"},
 	} {
 		out, err := runOn(t, f.driver(), append(strings.Fields(step.command), "--yes")...)
 		if err != nil || !strings.Contains(out, step.want) || !strings.Contains(out, "The router confirms") {
@@ -135,6 +160,15 @@ func TestSecurityBadFlags(t *testing.T) {
 		"firewall filters mode maybe":                                                "invalid argument",
 		"firewall filters edit 3":                                                    "at least one",
 		"firewall dos limits":                                                        "at least one",
+		"firewall rules add --name a --action drop":                                  "direction",
+		"firewall rules add --direction x --name a --action drop":                    "no \"x\"",
+		"firewall rules add --direction ppp0-in --name a --action drop --position 3": "between 1 and 2",
+		"firewall rules add --direction ppp0-in --name a --action drop --position 0": "start at 1",
+		"firewall rules edit manage":                                                 "at least one",
+		"firewall rules edit manage --action log":                                    "--action",
+		"firewall rules edit manage --protocol gre":                                  "--protocol",
+		"firewall rules edit manage --source 2001:db8::1":                            "--source",
+		"firewall rules edit manage --dest-port web":                                 "--dest-port",
 		"ports ipv6 add --name a --port 1":                                           "target",
 		"ports ipv6 add --name a --port 1 --target web":                              "--target",
 	} {
@@ -150,5 +184,29 @@ func TestSecurityLockoutNeedsMoreThanYes(t *testing.T) {
 	f.filters.impact = router.Impact{Warning: "blocks you", Lockout: true}
 	if out, err := runOn(t, f.driver(), "firewall", "filters", "rm", "3", "--yes"); err == nil || !strings.Contains(out, "blocks you") || len(f.filters.items) != 1 {
 		t.Errorf("got %q, %v", out, err)
+	}
+}
+
+func TestFirewallRulePosition(t *testing.T) {
+	f := newFakeSecurity()
+	for _, args := range []string{"--name last", "--name first --position 1"} {
+		if out, err := runOn(t, f.driver(), strings.Fields("firewall rules add --yes --direction ppp0-in --action drop "+args)...); err != nil {
+			t.Fatal(out, err)
+		}
+		f.policies[1].Rules++
+	}
+	var names []string
+	for _, r := range f.rules.items {
+		names = append(names, r.Name)
+	}
+	if got := strings.Join(names, " "); got != "guest first manage last" {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestFirewallRulesOfUnknownDirection(t *testing.T) {
+	const want = `no "x" for IPv4, only br0-in, ppp0-in, ppp0-out`
+	if _, err := runOn(t, newFakeSecurity().driver(), "firewall", "rules", "--direction", "x"); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("got %v, want %q", err, want)
 	}
 }

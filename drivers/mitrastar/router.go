@@ -69,6 +69,7 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.Security.MACFilters = macFilterEditor{d.writer("firewall filters")}
 	r.Security.Parental = parentalEditor{d.writer("parental")}
 	r.Security.Policies = router.ListerFunc[router.FirewallPolicy](d.firewallPolicies)
+	r.Security.Rules = firewallRuleEditor{d.writer("firewall rules")}
 	r.System.Backup = backup{d}
 	r.System.FactoryReset = factoryReset{d.writer("factory-reset")}
 	r.System.Firmware = router.ReaderFunc[router.Firmware](d.firmwareInfo)

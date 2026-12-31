@@ -20,6 +20,7 @@ var pageNames = []string{
 	"SIP_ALG.cgi",
 	"TELFirewall_DoS.cgi",
 	"TELFirewall_DoS_Adv.cgi",
+	"TELFirewall_IntfDirIndex.cgi",
 	"TELFirewall_RuleSum.cgi",
 	"TELFirewall_RuleSum_frame.cgi",
 	"TELFirewall_RuleTable.cgi",

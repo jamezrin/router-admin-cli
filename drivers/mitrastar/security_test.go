@@ -23,6 +23,7 @@ type fakeSecurity struct {
 	filters     map[string]string   // the cells after the id
 	parental    []map[string]string // forms, nil if the position is free
 	ipv6        []string
+	rules       fakeFirewallRules
 }
 
 func newFakeSecurity(t testing.TB) *fakeSecurity {
@@ -30,20 +31,27 @@ func newFakeSecurity(t testing.TB) *fakeSecurity {
 		t: t, dos: dosOff, mode: "0",
 		filters:  map[string]string{"1": "Yes|LAN|Incoming|02:00:00:00:00:10", "3": "No|ppp0|All|02:00:00:00:00:20"},
 		parental: []map[string]string{nil, savedParental},
+		rules:    newFakeFirewallRules(),
 		ipv6:     []string{"web|TCP|443|443|2001:db8::50|Yes|ppp0|In|Permit", "game|TCPorUDP|7000|7010|NA|N/A|ppp0|In|Permit", "ping|ICMPv6|||NA|Yes|br0|Out|Reject"},
 	}
 }
 
 func (f *fakeSecurity) handler(path string) func(url.Values) string {
 	return map[string]func(url.Values) string{
-		firewallPage:      f.serveFirewall,
-		dosPage:           f.serveDoS,
-		dosLimitsPage:     f.dosLimits,
-		macFiltersPage:    f.serveFilters,
-		macFilterListPage: f.filterList,
-		parentalPage:      f.serveParental,
-		parentalAddPage:   f.addParental,
-		ipv6Page:          f.serveIPv6,
+		firewallPage:         f.serveFirewall,
+		dosPage:              f.serveDoS,
+		dosLimitsPage:        f.dosLimits,
+		macFiltersPage:       f.serveFilters,
+		firewallPoliciesPage: f.policies,
+		firewallViewPage:     f.view,
+		firewallRulesPage:    f.ruleTable,
+		firewallRuleTarget:   f.writeRules,
+		firewallRuleFrame:    func(url.Values) string { return f.page(firewallRuleFrame) },
+		firewallRuleDialog:   f.ruleDialog,
+		macFilterListPage:    f.filterList,
+		parentalPage:         f.serveParental,
+		parentalAddPage:      f.addParental,
+		ipv6Page:             f.serveIPv6,
 	}[strings.TrimPrefix(path, "/cgi-bin/")]
 }
 
@@ -55,10 +63,18 @@ func (f *fakeSecurity) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		_ = r.ParseForm()
 		form = r.PostForm
+		if choosesFirewallView(r) {
+			f.rules.view = form.Get("RuleIntfDir")
+			f.rules.views = append(f.rules.views, f.rules.view)
+			return
+		}
 		f.forms = append(f.forms, form.Encode())
 		if f.ignore {
 			return
 		}
+	}
+	if strings.HasSuffix(r.URL.Path, firewallRuleDialog) {
+		form = r.URL.Query()
 	}
 	fmt.Fprint(w, f.handler(r.URL.Path)(form))
 }

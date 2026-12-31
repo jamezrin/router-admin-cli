@@ -158,6 +158,11 @@ func toggleCmds[T router.Item[T]](a *app, k kind[T], arg string, set func(v *T, 
 
 // editItems plans, shows, confirms and saves a change to a list.
 func editItems[T router.Item[T]](a *app, cmd *cobra.Command, w writeFlags, k kind[T], plan func([]T) (router.Edit[T], error)) error {
+	return planItems(a, cmd, w, k, func(_ context.Context, _ *router.Router, items []T) (router.Edit[T], error) { return plan(items) })
+}
+
+// planItems is editItems for changes that depend on other features.
+func planItems[T router.Item[T]](a *app, cmd *cobra.Command, w writeFlags, k kind[T], plan func(context.Context, *router.Router, []T) (router.Edit[T], error)) error {
 	return a.writeSession(cmd, w, func(ctx context.Context, r *router.Router) error {
 		ed, err := router.Editable(k.pick(r))
 		if err := w.accept(cmd, err); err != nil {
@@ -167,7 +172,7 @@ func editItems[T router.Item[T]](a *app, cmd *cobra.Command, w writeFlags, k kin
 		if err != nil {
 			return err
 		}
-		e, err := plan(items)
+		e, err := plan(ctx, r, items)
 		if err != nil {
 			return err
 		}

@@ -187,6 +187,8 @@ type Security struct {
 	Parental Lister[ParentalRule] `feature:"parental"`
 
 	Policies Lister[FirewallPolicy] `feature:"firewall policies"`
+
+	Rules Lister[FirewallRule] `feature:"firewall rules"`
 }
 
 type QoS struct {

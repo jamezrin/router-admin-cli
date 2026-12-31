@@ -25,6 +25,7 @@ func (a *app) firewallCmd() *cobra.Command {
 		listCmd(a, "policies", "List what happens to traffic that no rule matches", func(r *router.Router) router.Lister[router.FirewallPolicy] { return r.Security.Policies }, policyTable),
 		a.dosCmd(),
 		a.macFiltersCmd(),
+		a.firewallRulesCmd(),
 	)
 	return cmd
 }

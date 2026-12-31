@@ -33,6 +33,7 @@ var gpt2742gx4x5v6 = profile{
 			"clients rename",
 			"extra dns-routes",
 			"firewall filters",
+			"firewall rules",
 			"leases",
 			"leases switch",
 			"logs settings",
