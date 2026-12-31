@@ -35,7 +35,7 @@ func TestReadPage(t *testing.T) {
 
 // Recorded pages are only useful if a driver can read them.
 func TestAnonymisedPagesStillParse(t *testing.T) {
-	names := []string{"applications.cgi", "broadband.cgi", "connection_table_list.cgi", "deviceinfo.cgi", "lan_v4.cgi", "statusview.cgi",
+	names := []string{"applications.cgi", "broadband.cgi", "network_map_draw.cgi", "deviceinfo.cgi", "lan_v4.cgi", "statusview.cgi",
 		"sysinfo.cgi", "traffic_lan_frame.cgi", "traffic_wan_frame2.cgi", "wlan5_moreAP.cgi", "wlan5_staionInfo_list.cgi",
 		"wlan5_staionInfo_list1.cgi", "wlan_moreAP.cgi", "wlan_staionInfo_list.cgi", "staticDHCP.cgi", "dhcp_static_list.cgi"}
 	raw := map[string]string{}

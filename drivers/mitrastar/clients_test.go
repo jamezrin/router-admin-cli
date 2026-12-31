@@ -1,8 +1,8 @@
 package mitrastar
 
 import (
-	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -12,7 +12,7 @@ import (
 
 // fakeNames gives clients the names that are posted to the network map.
 type fakeNames struct {
-	names  map[string]string // by number of client
+	names  map[string]string // by index of the client
 	forms  []string
 	ignore bool
 }
@@ -21,23 +21,20 @@ func (f *fakeNames) post(r *http.Request) {
 	_ = r.ParseForm()
 	f.forms = append(f.forms, r.PostForm.Encode())
 	if !f.ignore {
-		f.names["MLG_HostName_"+next(r.PostForm.Get("clientIndex"))] = r.PostForm.Get("DevName")
+		f.names[r.PostForm.Get("clientIndex")] = r.PostForm.Get("DevName")
 	}
 }
 
-func next(s string) string {
-	var n int
-	fmt.Sscan(s, &n)
-	return fmt.Sprint(n + 1)
-}
+var mapNameRe = regexp.MustCompile(`showElement\('[^']*'(,.*, (\d+)\))`)
 
-func (f *fakeNames) table(page string) string {
-	for id, name := range f.names {
-		before, after, _ := strings.Cut(page, `id="`+id+`">`)
-		_, after, _ = strings.Cut(after, "<")
-		page = before + `id="` + id + `">` + name + "<" + after
-	}
-	return page
+func (f *fakeNames) page(page string) string {
+	return mapNameRe.ReplaceAllStringFunc(page, func(s string) string {
+		m := mapNameRe.FindStringSubmatch(s)
+		if name, ok := f.names[m[2]]; ok {
+			return "showElement('" + name + "'" + m[1]
+		}
+		return s
+	})
 }
 
 func rename(r *router.Router) router.Action[router.ClientName, router.None] {
