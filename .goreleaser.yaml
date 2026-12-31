@@ -33,4 +33,5 @@ changelog:
   use: github-native
 
 release:
+  draft: true # someone reviews it before it is public
   prerelease: auto
