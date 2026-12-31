@@ -22,6 +22,7 @@ type Router struct {
 	Network Network
 	WiFi    WiFi
 	NAT     NAT
+	VoIP    VoIP
 
 	// Extensions are the features that only this family of routers has.
 	Extensions []Extension
@@ -35,6 +36,9 @@ type Router struct {
 // features added in parallel rarely conflict.
 
 type System struct {
+	// Log may also be a CategoryLog: use ByCategory to find out.
+	Log Lister[LogEntry] `feature:"logs"`
+
 	Status Reader[Status] `feature:"status"`
 }
 
@@ -44,6 +48,8 @@ type Network struct {
 	LAN Reader[LAN] `feature:"lan"`
 
 	Leases Lister[StaticLease] `feature:"leases"`
+
+	Routes Lister[Route] `feature:"routes"`
 
 	// StaticDHCP is nil if static leases are always honoured.
 	StaticDHCP Reader[StaticDHCP] `feature:"leases switch"`
@@ -63,6 +69,12 @@ type WiFi struct {
 
 type NAT struct {
 	Forwards Lister[PortForward] `feature:"ports"`
+
+	Sessions Lister[ClientSessions] `feature:"traffic sessions"`
+}
+
+type VoIP struct {
+	Status Reader[VoIPStatus] `feature:"voip"`
 }
 
 // Reader reads a single value, such as the LAN settings.

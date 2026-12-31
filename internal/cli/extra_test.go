@@ -157,7 +157,7 @@ func TestExtraReads(t *testing.T) {
 		"extra show login --json --show-secrets": `"key": "hunter2"`,
 		"extra show pools":                       "ID  START     COUNT\n1   10.0.0.1  5\n",
 		"extra show pools --json":                `"start": "10.0.0.9"`,
-		"features":                               "extra reset    run",
+		"features":                               "run            Forget everything",
 		"features --json":                        `"name": "extra pools",`,
 	} {
 		out, err := runOn(t, withExtras().fakeDriver, strings.Fields(args)...)
