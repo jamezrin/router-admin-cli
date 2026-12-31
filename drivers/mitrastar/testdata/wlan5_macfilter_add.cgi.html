@@ -1,0 +1,9 @@
+<script>
+var Max_MAC_Num = "28"
+var macAddr = new Array({{range (index (index .Radios 1).Networks .Guest).MACs}}"{{.}}", {{end}}"", "",
+"", "")
+</script>
+<FORM METHOD="POST" ACTION="/cgi-bin/wlan5_MACAuthentication.cgi" name="wlan_macfilter_add">
+<INPUT TYPE="HIDDEN" NAME="wlanWEPFlag" VALUE="3">
+<INPUT TYPE="HIDDEN" NAME="wlSsidIdx" VALUE="{{.Guest}}">
+</form>

@@ -1,0 +1,32 @@
+<script>
+var PossibleSecurityList = "61504"
+var uniqSSIDEnable = "{{bit .Unique}}";
+var WPS_Enable = "{{bit (index .Radios 1).WPS}}"
+{{- with index .Radios 1}}
+document.general.SSID.setAttribute('value', decodeURIComponent("{{escape (index .Networks 0).SSID}}"));
+document.general.PreSharedKey.setAttribute('value', decodeURIComponent("{{escape (index .Networks 0).Key}}"));
+var Channel='{{.Channel}}';
+var PossibleChannels='36,40,44,48,52,56,60,64,100,104,108,112,116,120,124,128';
+</script>
+<FORM METHOD="POST" ACTION="/cgi-bin/wlan5_general.cgi" name="general">
+<INPUT TYPE="HIDDEN" NAME="SSID_INDEX" value="0">
+<INPUT TYPE="HIDDEN" NAME="saveflag" value="0">
+<input type="hidden" name="WPSActiveFlag">
+<input type="hidden" name="EnableSDfs" value="">
+<input type="hidden" name="EnableScs" value="">
+<INPUT TYPE="HIDDEN" NAME="SecMode" value="{{(index .Networks 0).Mode}}">
+<INPUT TYPE="HIDDEN" NAME="EncrypTypeMode" value="AES">
+{{- end}}
+{{range $i, $n := (index .Radios 1).Networks}}<INPUT TYPE="HIDDEN" NAME="SSID_{{$i}}" value="{{html $n.SSID}}">
+{{end}}{{range $i, $n := (index .Radios 0).Networks}}<INPUT TYPE="HIDDEN" NAME="BAND24_SSID_{{$i}}" value="{{html $n.SSID}}">
+{{end}}<INPUT TYPE="HIDDEN" NAME="PublicKey" ID="PublicKey" value="{{.PublicKey}}">
+{{- with index .Radios 1}}
+<input type="checkbox" id="wlRadio_5G" name="wlRadio" {{checked .On}}/>
+<input type="checkbox" id="WlEnbl" name="WlEnbl" {{checked (index .Networks 0).On}}/>
+<input type="text" name="SSID" id="SSID" />
+<input type="checkbox" name="HideSSID" id="HideSSID" {{checked (index .Networks 0).Hidden}}/>
+<span id="OperatingChannel5G">{{.InUse}}</span>
+<input type="checkbox" name="AutoGenerateKey" id="AutoGenerateKey" />
+<input type="text" name="Group_Key_Update_Timer" id="Group_Key_Update_Timer" value="3600" />
+{{- end}}
+</FORM>

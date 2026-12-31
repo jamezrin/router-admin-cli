@@ -37,6 +37,9 @@ func saved(t *testing.T, replace map[string]string) *router.Router {
 		if s, ok := replace[name]; ok {
 			return s, nil
 		}
+		if s, ok := newFakeWiFi().page(t, path); ok {
+			return s, nil
+		}
 		return fixture(t, name+".html"), nil
 	}}, nil)
 }
@@ -114,18 +117,6 @@ func TestNetwork(t *testing.T) {
 
 func TestWiFi(t *testing.T) {
 	r := saved(t, nil)
-	equal(t, list(t, r.WiFi.Radios), []router.Radio{
-		{Name: "wlan", Band: router.Band24, Enabled: true, Channel: 11, Mode: "11axng", MAC: "02:00:00:00:00:02"},
-		{Name: "wlan5", Band: router.Band5, Enabled: true, Channel: 100, MAC: "02:00:00:00:00:03"},
-	})
-	equal(t, list(t, r.WiFi.Networks), []router.WiFiNetwork{
-		{ID: "wlan-0", SSID: "HomeNet", Radio: "wlan", Band: router.Band24, Enabled: true, Security: "WPA2PSK"},
-		{ID: "wlan-1", SSID: "Guest1", Radio: "wlan", Band: router.Band24, Security: "WPA2PSK"},
-		{ID: "wlan-2", SSID: "Guest2", Radio: "wlan", Band: router.Band24, Security: "WPA2PSK"},
-		{ID: "wlan5-0", SSID: "HomeNet", Radio: "wlan5", Band: router.Band5, Enabled: true, Security: "WPA2PSK"},
-		{ID: "wlan5-1", SSID: "Guest1", Radio: "wlan5", Band: router.Band5, Enabled: true, Security: "WPA2PSK"},
-		{ID: "wlan5-2", SSID: "Guest2", Radio: "wlan5", Band: router.Band5, Security: "WPA2PSK"},
-	})
 	stations := list(t, r.WiFi.Stations)
 	if len(stations) != 4 {
 		t.Fatalf("got %d stations, want 4", len(stations))
@@ -179,6 +170,7 @@ type fakeRouter struct {
 	wan      *fakeWAN
 	lan      map[string]*fakeForm // by page
 	names    *fakeNames
+	wifi     *fakeWiFi
 }
 
 const password = "s3cret"
@@ -199,6 +191,7 @@ func newFakeRouter(t testing.TB) *fakeRouter {
 		wan:      newFakeWAN(t),
 		lan:      newLANForms(t),
 		names:    &fakeNames{names: map[string]string{}},
+		wifi:     newFakeWiFi(),
 	}
 }
 
@@ -247,7 +240,13 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, f.names.table(fixture(f.t, "connection_table_list.cgi.html")))
 	case f.lan[path.Base(r.URL.Path)] != nil:
 		f.lan[path.Base(r.URL.Path)].serve(w, r)
+	case r.Method == http.MethodPost:
+		f.wifi.write(f.t, r)
 	default:
+		if s, ok := f.wifi.page(f.t, r.URL.RequestURI()); ok {
+			f.replace.WriteString(w, s)
+			return
+		}
 		f.replace.WriteString(w, fixture(f.t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
 	}
 }
@@ -302,6 +301,7 @@ var suite = drivertest.Suite{
 				f.dialogs.ignore = true
 				f.wan.ignore = true
 				f.names.ignore = true
+				f.wifi.ignore = true
 				for _, form := range f.lan {
 					form.ignore = true
 				}

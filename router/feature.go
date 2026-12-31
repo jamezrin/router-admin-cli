@@ -118,11 +118,26 @@ type Network struct {
 }
 
 type WiFi struct {
+	FilterDevices Lister[WiFiFilterDevice] `feature:"wifi filter devices"`
+
+	Filters Lister[WiFiFilter] `feature:"wifi filter"`
+
 	Networks Lister[WiFiNetwork] `feature:"wifi networks"`
+
+	OffTimes Lister[WiFiOffTime] `feature:"wifi schedule"`
 
 	Radios Lister[Radio] `feature:"wifi radios"`
 
+	// Schedule is nil if the off times are always honoured.
+	Schedule Reader[WiFiSchedule] `feature:"wifi schedule switch"`
+
+	ScheduleClock Reader[Clock] `feature:"wifi schedule clock"`
+
 	Stations Lister[Station] `feature:"wifi stations"`
+
+	WPS Lister[WPS] `feature:"wifi wps"`
+
+	WPSPair Action[WPSPairing, None] `feature:"wifi wps pair"`
 }
 
 type NAT struct {

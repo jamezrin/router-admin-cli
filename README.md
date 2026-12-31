@@ -105,9 +105,9 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `system` | Settings of the admin panel |
 | `logs settings` | What is logged and where it is sent |
 | `firmware` | Firmware version; `firmware check <file>` tells if a file cannot be for your router |
-| `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, never the keys |
 | `features` | What this program can do with your router; the limits too with `--json` |
 | `extra` | Features that only some routers have |
+| `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, with the keys only if you ask |
 
 Add `--json` for scripts:
 
@@ -277,6 +277,32 @@ router, so one behind another access point is wired too.
 
 MitraStar routers have a single alias, and their DHCP range has up to 254
 addresses that only differ in the last number.
+
+### Changing the WiFi
+
+| Command | Does |
+|---|---|
+| `wifi set <network>` | Changes the `--name`, `--key`, `--security`, `--hidden` or `--isolated` of a network |
+| `wifi enable <network>`, `wifi disable <network>` | Turns a network on or off |
+| `wifi key <network>` | Shows the key, with `--show` |
+| `wifi radio <band>` | Changes the `--channel`, `--width`, `--mode` or `--power` of a radio, or turns it on or off with `--enable` and `--disable` |
+| `wifi wps on`, `wifi wps off` | Turns WPS on or off on a `--band`; `wifi wps` shows it |
+| `wifi wps pair` | Lets a device join, like the WPS button |
+| `wifi filter mode <network> <mode>` | `allow` lets only the devices of the list join, `deny` keeps them out, `off` ignores it |
+| `wifi filter add <network> <mac>`, `wifi filter rm <network> <mac>` | Changes the list; `wifi filter devices` shows it |
+| `wifi schedule add --days mon-fri --from 01:00 --to 07:00` | Adds a time when the WiFi is off; `wifi schedule` lists them |
+| `wifi schedule edit <time>`, `wifi schedule rm <time>` | Changes or removes a time. On MitraStar routers, remove them in the web panel |
+| `wifi schedule enable <time>`, `wifi schedule disable <time>` | Turns a time on or off |
+| `wifi schedule switch on`, `wifi schedule switch off` | Makes the router honour or ignore them all; with `--force`, even if the WiFi is in use |
+
+MitraStar routers also have `extra set wifi-advanced-2.4` and
+`extra set wifi-advanced-5`, with settings such as `beamforming=yes`.
+
+A network is given by name or id. If two bands share the name, add `--band 2.4`
+or `--band 5`: each command changes only one.
+
+These changes cut the WiFi for a while. If this computer uses it, the program
+says whether you may be locked out.
 
 ### Extra features
 

@@ -46,6 +46,8 @@ var gpt2742gx4x5v6 = profile{
 		"pppoe-passthrough",
 		"rip",
 		"snmp",
+		"wifi-advanced-2.4",
+		"wifi-advanced-5",
 	},
 	ethernetPorts: 4,
 	ssidsPerBand:  3,

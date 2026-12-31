@@ -1,0 +1,9 @@
+{{- with index .Radios 0 -}}
+<FORM METHOD="POST" ACTION="/cgi-bin/wlan_MACAuthentication.cgi" name="MACAuthentication">
+<INPUT TYPE="HIDDEN" NAME="wlanWEPFlag" VALUE="1">
+{{range $i, $n := .Networks}}<INPUT TYPE="HIDDEN" NAME="FltMacMode{{$i}}" VALUE="{{$n.Filter}}">
+{{end}}<select id="wlFltMacMode_Ssid" name="wlSsidIdx">
+{{range $i, $n := .Networks}}{{if lt $i 3}}<OPTION value="{{$i}}">{{html $n.SSID}}</option>
+{{end}}{{end}}</select>
+</form>
+{{- end}}

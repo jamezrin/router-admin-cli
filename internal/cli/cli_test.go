@@ -24,6 +24,7 @@ type fakeDriver struct {
 	// extend adds features to the router. Optional.
 	extend   func(*router.Router)
 	security router.Security
+	wifi     router.WiFi
 }
 
 func (d *fakeDriver) List(context.Context) ([]router.PortForward, error) { return d.rules, nil }
@@ -64,6 +65,7 @@ func (d *fakeDriver) Open(_ context.Context, _ string, c router.Credentials) (*r
 		Extensions: d.extra,
 		Closer:     d,
 		Security:   d.security,
+		WiFi:       d.wifi,
 	}
 	if d.rules != nil {
 		r.NAT.Forwards = d
