@@ -21,8 +21,11 @@ type postFunc func(ctx context.Context, path string, form url.Values) error
 // feature in router.Router.
 func newRouter(d device, closer io.Closer) *router.Router {
 	r := &router.Router{Closer: closer}
+	r.NAT.DMZ = newDMZSetting(d.writer("dmz"))
 	r.NAT.Forwards = forwardEditor{d.writer("ports")}
+	r.NAT.SIPALG = newSIPALGSetting(d.writer("nat sip-alg"))
 	r.NAT.Sessions = router.ListerFunc[router.ClientSessions](d.sessions)
+	r.NAT.UPnP = newUPnPSetting(d.writer("upnp"))
 	r.Network.Clients = router.ListerFunc[router.Client](d.clients)
 	r.Network.LAN = router.ReaderFunc[router.LAN](d.lan)
 	r.Network.Leases = leaseEditor{d.writer("leases")}

@@ -166,12 +166,13 @@ type fakeRouter struct {
 	logins   int
 	rules    *fakeRules
 	leases   *fakeLeases
+	settings *fakeSettings
 }
 
 const password = "s3cret"
 
 func newFakeRouter(t testing.TB) *fakeRouter {
-	return &fakeRouter{t: t, password: password, replace: strings.NewReplacer(), rules: newFakeRules(), leases: newFakeLeases()}
+	return &fakeRouter{t: t, password: password, replace: strings.NewReplacer(), rules: newFakeRules(), leases: newFakeLeases(), settings: newFakeSettings(t)}
 }
 
 func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -199,6 +200,8 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.rules.serve(w, r)
 	case f.leases.serves(r.URL.Path):
 		f.leases.serve(w, r)
+	case f.settings.serves(r.URL.Path):
+		f.settings.serve(w, r)
 	default:
 		f.replace.WriteString(w, fixture(f.t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
 	}
@@ -238,7 +241,7 @@ var suite = drivertest.Suite{
 			Kind:         kind,
 			Expire:       func() { f.expired = true },
 			EndSession:   func() { f.session = 0 },
-			IgnoreWrites: func() { f.rules.ignore, f.leases.ignore = true, true },
+			IgnoreWrites: func() { f.rules.ignore, f.leases.ignore, f.settings.ignore = true, true, true },
 		}
 	},
 	Credentials: router.Credentials{Password: password},

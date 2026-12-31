@@ -151,7 +151,7 @@ func TestAddReusesFreedSlot(t *testing.T) {
 func TestForwardEditor(t *testing.T) {
 	t.Parallel()
 	upnp := router.PortForward{ID: "80", Name: "console", Protocol: router.UDP, Target: ip("192.168.1.70"),
-		External: ports(3074, 3074), Internal: ports(3074, 3074), Enabled: true}
+		External: ports(3074, 3074), Internal: ports(3074, 3074), Enabled: true, UPnP: true}
 	add := func(change func(*router.PortForward)) edit { return edit{After: with(extra, change)} }
 	drivertest.RunEditor(t, suite, func(r *router.Router) router.Lister[router.PortForward] { return r.NAT.Forwards }, drivertest.Edits[router.PortForward]{
 		Valid: forwardEdits,

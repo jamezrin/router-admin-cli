@@ -53,6 +53,8 @@ type PortForward struct {
 	// 198.51.100.0/24", so that it does not look like an open one. It is only
 	// for reading.
 	Restriction string `json:"restriction,omitempty"`
+	// UPnP means that a device created the rule. It cannot be edited.
+	UPnP bool `json:"upnp"`
 }
 
 func (p PortForward) WithoutID() PortForward {

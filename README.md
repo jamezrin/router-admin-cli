@@ -85,7 +85,8 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `routes` | Active routes |
 | `voip` | Registration, calls and phones of the phone service |
 | `logs` | System log, filtered by `--level` or `--category` |
-| `ports` | Port forwarding rules |
+| `ports` | Port forwarding rules, marking those made by UPnP |
+| `upnp`, `dmz`, `nat sip-alg` | UPnP; the DMZ host; SIP ALG |
 | `features` | What this program can do with your router; the limits too with `--json` |
 | `extra` | Features that only some routers have |
 | `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, never the keys |
@@ -142,6 +143,14 @@ router-admin extra run <name> field=value        # an action
 ```
 
 For a secret, write only its name to be asked for it, or `name=@file`.
+
+### Changing NAT settings
+
+| Command | Does |
+|---|---|
+| `upnp on`, `upnp off` | Lets devices open ports or not (`--notify`, `--port-forwarding`) |
+| `nat sip-alg on`, `nat sip-alg off` | Turns SIP ALG on or off |
+| `dmz set <ip>`, `dmz off` | Exposes **every port** of a device to the Internet, or none |
 
 ### How changes are made
 

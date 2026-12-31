@@ -68,9 +68,15 @@ type WiFi struct {
 }
 
 type NAT struct {
+	DMZ Reader[DMZ] `feature:"dmz"`
+
 	Forwards Lister[PortForward] `feature:"ports"`
 
 	Sessions Lister[ClientSessions] `feature:"traffic sessions"`
+
+	SIPALG Reader[SIPALG] `feature:"nat sip-alg"`
+
+	UPnP Reader[UPnP] `feature:"upnp"`
 }
 
 type VoIP struct {
