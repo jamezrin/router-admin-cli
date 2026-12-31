@@ -1,0 +1,85 @@
+<script>
+	ruleActionFlag = 0;
+	var indexOfTr069Rule = 0;
+	var tr069ConnectionRequestPort = 7547;
+		var data = {
+			FirewallRuleIPTypeFlag:FirewallRuleIPTypeFlag.value,
+			FirewallRuleEditFlag: 1,
+			FWRCfg_ServiceSelectFlag:FWRCfg_ServiceSelectFlag.value,
+			FirewallRuleIndexFlag:FirewallRuleIndexFlag.value,
+			FWRCfg_Active_H: FWRCfg_Active_H.value,
+			cusSrvName:cusSrvName.value,
+			FWRCfg_ServiceSelect:FWRCfg_ServiceSelect.value,
+			FWRCfg_Proto_H:FWRCfg_Proto_H.value,
+			icmptype:icmptype.value,
+			icmp6sample:icmp6sample.value,
+			FWRCfg_SrcIP:FWRCfg_SrcIP.value,
+			FWRCfg_SrcSubnetMask:FWRCfg_SrcSubnetMask.value,
+			FWRCfg_SrcIP_IPv6:FWRCfg_SrcIP_IPv6.value,
+			FWRCfg_SrcSubnetMask_IPv6:FWRCfg_SrcSubnetMask_IPv6.value,
+			FWRCfg_SrcSPort:FWRCfg_SrcSPort.value,
+			FWRCfg_SrcEPort:FWRCfg_SrcEPort.value,
+			FWRCfg_DestIP:FWRCfg_DestIP.value,
+			FWRCfg_DestSubnetMask:FWRCfg_DestSubnetMask.value,
+			FWRCfg_DestIP_IPv6:FWRCfg_DestIP_IPv6.value,
+			FWRCfg_DestSubnetMask_IPv6:FWRCfg_DestSubnetMask_IPv6.value,
+			FWRCfg_DstSPort:FWRCfg_DstSPort.value,
+			FWRCfg_DstEPort:FWRCfg_DstEPort.value,
+			FWRCfg_Action_H:FWRCfg_Action_H.value,
+			FWRCfg_RejectType:FWRCfg_RejectType.value,
+			FWRCfg_Reject6Type:FWRCfg_Reject6Type.value
+			};
+</script>
+<form name="ruleform" action="/cgi-bin/TELFirewall_RuleSum.cgi" method="post">
+<input type="hidden" name="FirewallRuleIndexFlag" value="0">
+<input type="hidden" name="FWRCfg_ServiceSelect" value="Any[All]">
+<input type="hidden" name="FirewallRuleIPTypeFlag" value="0">
+<input type="hidden" name="FWRCfg_ServiceSelectFlag" value="0">
+<input type="hidden" name="FirewallIPVersion" value="IPv4">
+<input type="checkbox" name="FWRCfg_Active" value="checkbox" >
+<input type="hidden" name="FWRCfg_Active_H" value="No">
+<input type='text' name="cusSrvName" value="">
+<select name="FWRCfg_Proto1">
+<option value="TCP"selected>TCP</option>
+<option value="UDP">UDP</option>
+<option value="TCPorUDP">TCP or UDP</option>
+<option value="ICMP">ICMP</option>
+</select>
+<input type="hidden" name="FWRCfg_Proto_H" value="">
+<select name='icmptype'>
+<option value='any'selected>any</option>
+<option value='host-unreachable'>host-unreachable</option>
+<option value='echo-request'>echo-request</option>
+</select>
+<select name='icmp6sample'>
+<option value='destination-unreachable'selected>destination-unreachable</option>
+<option value='port-unreachable'>port-unreachable</option>
+</select>
+<input type="text" name="FWRCfg_SrcIP" value="">
+<input type="text" name="FWRCfg_SrcSubnetMask" value="">
+<input type="text" name="FWRCfg_SrcIP_IPv6" value="">
+<input type="text" name="FWRCfg_SrcSubnetMask_IPv6" value="">
+<input type="text" name="FWRCfg_SrcSPort" value="">
+<input type="text" name="FWRCfg_SrcEPort" value="">
+<input type="text" name="FWRCfg_DestIP" value="">
+<input type="text" name="FWRCfg_DestSubnetMask" value="">
+<input type="text" name="FWRCfg_DestIP_IPv6" value="">
+<input type="text" name="FWRCfg_DestSubnetMask_IPv6" value="">
+<input type="text" name="FWRCfg_DstSPort" value="">
+<input type="text" name="FWRCfg_DstEPort" value="">
+<select name="FWRCfg_Action">
+<option value="0"selected>Permit</option>
+<option value="1">Drop</option>
+<option value="2">Reject</option>
+</select>
+<input type="hidden" name="FWRCfg_Action_H" value="Permit">
+<select name='FWRCfg_RejectType'>
+<option value='icmp-net-unreachable'selected>icmp-net-unreachable</option>
+<option value='icmp-port-unreachable'>icmp-port-unreachable</option>
+<option value='tcp-reset'>tcp-reset</option>
+</select>
+<select name='FWRCfg_Reject6Type'>
+<option value='icmp6-no-route'selected>icmp6-no-route</option>
+</select>
+<input type="hidden" name="FirewallRuleEditFlag" value="0">
+</form>

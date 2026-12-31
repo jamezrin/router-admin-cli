@@ -266,7 +266,7 @@ func kind(r *http.Request) drivertest.Kind {
 		return drivertest.Login
 	case r.URL.Path == logoutPath:
 		return drivertest.Logout
-	case r.Method == http.MethodGet:
+	case r.Method == http.MethodGet, choosesFirewallView(r):
 		return drivertest.Read
 	}
 	return drivertest.Write
