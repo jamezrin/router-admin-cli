@@ -16,6 +16,7 @@ func getCmd[T any](a *app, use, short string, pick func(*router.Router) router.R
 		if err != nil {
 			return nil, nil, err
 		}
+		v = reveal(a, v)
 		return v, table(v), nil
 	})
 }
@@ -31,6 +32,7 @@ func listCmd[T any](a *app, use, short string, pick func(*router.Router) router.
 		if v == nil {
 			v = []T{} // [] rather than null in JSON
 		}
+		v = reveal(a, v)
 		return v, table(v), nil
 	})
 }

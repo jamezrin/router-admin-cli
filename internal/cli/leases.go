@@ -129,21 +129,12 @@ func (a *app) leaseSwitchCmd() *cobra.Command {
 		Use: "switch <on|off>", Short: "Make the router honour or ignore all static leases",
 		Args: cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs), ValidArgs: []string{"on", "off"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.writeSession(cmd, w, func(ctx context.Context, r *router.Router) error {
-				s, err := router.Changeable(r.Network.StaticDHCP)
-				if err != nil {
-					return err
-				}
-				before, err := s.Get(ctx)
-				if err != nil {
-					return err
-				}
-				after := router.StaticDHCP{Enabled: args[0] == "on"}
-				e := router.Edit[router.StaticDHCP]{Before: &before, After: &after}
-				return change(ctx, a, cmd, w, s, e, before == after,
-					func(v router.StaticDHCP) string { return "static leases: " + onOff(v.Enabled) },
-					func(ctx context.Context) error { return router.SaveSetting(ctx, s, e) })
-			})
+			return editSetting(a, cmd, w, func(r *router.Router) router.Reader[router.StaticDHCP] { return r.Network.StaticDHCP },
+				func(v router.StaticDHCP) string { return "static leases: " + onOff(v.Enabled) },
+				func(v *router.StaticDHCP) error {
+					v.Enabled = args[0] == "on"
+					return nil
+				})
 		},
 	})
 }

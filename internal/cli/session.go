@@ -44,34 +44,42 @@ func (a *app) session(cmd *cobra.Command, f func(context.Context, *router.Router
 
 func (a *app) password(ctx context.Context, prompt io.Writer) (string, error) {
 	if a.passwordFile != "" {
-		b, err := os.ReadFile(a.passwordFile)
+		p, err := readSecretFile(a.passwordFile)
 		if err != nil {
 			return "", err
 		}
-		return nonEmpty(strings.TrimRight(string(b), "\r\n"))
+		return nonEmpty(p)
 	}
 	if p := os.Getenv(envPassword); p != "" {
 		return p, nil
 	}
-	fd := int(os.Stdin.Fd())
-	if !term.IsTerminal(fd) {
+	if !interactive() {
 		return "", fmt.Errorf("no password: use --password-file or %s", envPassword)
 	}
+	p, err := readHidden(ctx, prompt, "Router password: ")
+	if err != nil {
+		return "", err
+	}
+	return nonEmpty(p)
+}
+
+// readHidden asks for a line on the terminal without showing it.
+func readHidden(ctx context.Context, w io.Writer, prompt string) (string, error) {
+	fd := int(os.Stdin.Fd())
 	state, err := term.GetState(fd)
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprint(prompt, "Router password: ")
+	fmt.Fprint(w, prompt)
 	p, err := await(ctx, func() (string, error) {
 		b, err := term.ReadPassword(fd)
 		return string(b), err
 	})
-	fmt.Fprintln(prompt)
+	fmt.Fprintln(w)
 	if err != nil {
 		_ = term.Restore(fd, state) // an interrupted read leaves echo off
-		return "", err
 	}
-	return nonEmpty(p)
+	return p, err
 }
 
 // await returns the result of read, or stops waiting for it when ctx is

@@ -21,6 +21,7 @@ type app struct {
 	host         string
 	passwordFile string
 	json         bool
+	showSecrets  bool
 	timeout      time.Duration
 }
 
@@ -44,11 +45,14 @@ func New(drivers []router.Driver) *cobra.Command {
 	f.StringVar(&a.host, "host", host, "router address or URL (env "+envHost+")")
 	f.StringVar(&a.passwordFile, "password-file", "", "read the password from this file")
 	f.BoolVar(&a.json, "json", false, "print JSON")
+	f.BoolVar(&a.showSecrets, "show-secrets", false, "show passwords and keys instead of dots when reading them")
 	f.DurationVar(&a.timeout, "timeout", time.Minute, "give up after this long")
 
 	root.AddCommand(
 		a.clientsCmd(),
 		a.detectCmd(),
+		a.extraCmd(),
+		a.featuresCmd(),
 		a.lanCmd(),
 		a.leasesCmd(),
 		a.portsCmd(),
