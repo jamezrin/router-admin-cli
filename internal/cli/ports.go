@@ -34,12 +34,15 @@ func (a *app) portsCmd() *cobra.Command {
 
 func forwardTable(v []router.PortForward) [][]string {
 	rows := [][]string{{"ID", "NAME", "PROTOCOL", "EXTERNAL", "TARGET", "INTERNAL", "ENABLED"}}
-	restrictions := make([]string, len(v))
+	restrictions, upnp := make([]string, len(v)), make([]string, len(v))
 	for i, f := range v {
 		restrictions[i] = f.Restriction
+		if f.UPnP {
+			upnp[i] = "yes"
+		}
 		rows = append(rows, []string{f.ID, f.Name, string(f.Protocol), f.External.String(), addr(f.Target), f.Internal.String(), yesNo(f.Enabled)})
 	}
-	return withColumn(rows, "RESTRICTION", restrictions)
+	return withColumn(withColumn(rows, "UPNP", upnp), "RESTRICTION", restrictions)
 }
 
 // ruleFlags describe a rule on the command line.

@@ -62,6 +62,7 @@ func (d device) ruleTable(ctx context.Context) (ruleTable, error) {
 			p.fail("port rule has %d fields instead of 9", len(f))
 			break
 		}
+		slot := p.atoi("port rule index", f[0])
 		t.rules = append(t.rules, rule{
 			PortForward: router.PortForward{
 				ID:       f[0],
@@ -71,8 +72,9 @@ func (d device) ruleTable(ctx context.Context) (ruleTable, error) {
 				External: router.PortRange{From: p.port(f[4]), To: p.port(f[5])},
 				Internal: router.PortRange{From: p.port(f[6]), To: p.port(f[7])},
 				Enabled:  f[8] == "Yes" || f[8] == "Lock",
+				UPnP:     slot >= t.slots,
 			},
-			slot:   p.atoi("port rule index", f[0]),
+			slot:   slot,
 			locked: f[8] == "Lock",
 		})
 	}
@@ -150,7 +152,7 @@ func (f forwardEditor) prepare(ctx context.Context, e router.Edit[router.PortFor
 			if r.PortForward != *e.Before {
 				continue
 			}
-			if r.locked || r.slot >= t.slots {
+			if r.locked || r.UPnP {
 				return nil, fmt.Errorf("rule %q is managed by the router or by UPnP", r.Name)
 			}
 			slot = r.slot
