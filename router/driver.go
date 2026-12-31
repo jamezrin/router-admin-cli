@@ -30,6 +30,9 @@ type Credentials struct {
 	Password string
 }
 
+// Format keeps the password out of logs and errors.
+func (Credentials) Format(f fmt.State, _ rune) { fmt.Fprint(f, "{"+redacted+"}") }
+
 // Driver supports one family of routers that share a protocol. A family is not
 // an ISP: the same operator may ship routers with unrelated protocols.
 type Driver interface {
