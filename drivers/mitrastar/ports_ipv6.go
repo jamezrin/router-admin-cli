@@ -281,6 +281,12 @@ func (t ipv6RuleTable) check(a router.IPv6Port, at int) error {
 				return nil
 			}
 		}
+		off := old
+		off.Enabled = a.Enabled
+		if off.WithoutID() != a.WithoutID() {
+			// It accepts other changes, and ignores them.
+			return errors.New("this router can only turn IPv6 rules on or off: to change one, remove it and add it again")
+		}
 	}
 	if a.Scope != old.Scope {
 		return errors.New("the traffic that a rule is about cannot be changed")

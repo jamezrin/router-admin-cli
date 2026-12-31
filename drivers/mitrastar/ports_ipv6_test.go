@@ -67,13 +67,13 @@ func TestIPv6PortEditor(t *testing.T) {
 	drivertest.RunEditor(t, suite, func(r *router.Router) router.Lister[router.IPv6Port] { return r.Security.IPv6Ports }, drivertest.Edits[router.IPv6Port]{
 		Valid: map[string]ipv6Edit{
 			"add":     {After: &extra6},
-			"replace": {Before: &web6, After: edited(web6, func(r *router.IPv6Port) { r.Ports, r.Enabled = ports(80, 81), false })},
 			"disable": {Before: &web6, After: edited(web6, func(r *router.IPv6Port) { r.Enabled = false })},
 			"remove":  {Before: &ping6},
 		},
 		Stale: ipv6Edit{Before: edited(web6, func(r *router.IPv6Port) { r.Name = "old" })},
 		Refused: map[string]drivertest.Refusal[router.IPv6Port]{
 			"empty":             {Want: "empty edit"},
+			"change":            {Edit: ipv6Edit{Before: &web6, After: edited(web6, func(r *router.IPv6Port) { r.Ports = ports(80, 81) })}, Want: "remove it and add it"},
 			"position":          {Edit: ipv6Edit{After: &extra6, At: &first}, Want: "at the end"},
 			"separator in name": {Edit: add(func(r *router.IPv6Port) { r.Name = "a|b" }), Want: "name must"},
 			"protocol":          {Edit: add(func(r *router.IPv6Port) { r.Protocol = "ICMP" }), Want: "unknown protocol"},

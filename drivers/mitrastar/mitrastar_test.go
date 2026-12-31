@@ -83,6 +83,15 @@ func TestStatus(t *testing.T) {
 	})
 }
 
+// The router leaves out the parts of the uptime that are zero.
+func TestShortUptime(t *testing.T) {
+	f := newFakeRouter(t)
+	f.replace = strings.NewReplacer(`<span id="MLG_Status_SysUpTime_Days_Value">8</span>`, "", `<span id="MLG_Status_SysUpTime_Minutes_Value">29</span>`, "")
+	if s := get(t, open(t, f).System.Status); s.UptimeSeconds != 13*3600 {
+		t.Errorf("got %d seconds", s.UptimeSeconds)
+	}
+}
+
 func TestNetwork(t *testing.T) {
 	r := saved(t, nil)
 	equal(t, get(t, r.Network.Fibre), router.Fibre{RxPowerDBm: -18.24, TxPowerDBm: 2.31, TemperatureC: 48.5, VoltageV: 3.29})

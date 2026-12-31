@@ -50,6 +50,30 @@ func (c *client) download(ctx context.Context, path string, w io.Writer) error {
 	return nil
 }
 
+// lines gives each line of a page as it arrives. Only ctx limits how long that
+// takes.
+func (c *client) lines(ctx context.Context, path string, add func(line string) error) error {
+	patient := *c
+	h := *c.http
+	h.Timeout = 0
+	patient.http = &h
+	resp, err := patient.send(ctx, http.MethodGet, path, "", nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	s := bufio.NewScanner(io.LimitReader(resp.Body, maxPageSize))
+	for s.Scan() {
+		if err := add(toUTF8(s.Bytes())); err != nil {
+			return err
+		}
+	}
+	if err := s.Err(); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
+}
+
 func isHTML(start []byte) bool {
 	return strings.HasPrefix(http.DetectContentType(start), "text/html")
 }

@@ -23,13 +23,11 @@ func (d device) status(ctx context.Context) (router.Status, error) {
 		return router.Status{}, err
 	}
 	s := router.Status{
-		Model:    p.text("ModelName_Value_ConnectionStatus"),
-		Firmware: p.text(firmwareID),
-		Serial:   p.optional("Serial_number_Value"),
-		MAC:      mac(p.optional("MACAddressColon_Value_ConnectionStatus")),
-		UptimeSeconds: 86400*p.int("MLG_Status_SysUpTime_Days_Value") +
-			3600*p.int("MLG_Status_SysUpTime_Hours_Value") +
-			60*p.int("MLG_Status_SysUpTime_Minutes_Value"),
+		Model:         p.text("ModelName_Value_ConnectionStatus"),
+		Firmware:      p.text(firmwareID),
+		Serial:        p.optional("Serial_number_Value"),
+		MAC:           mac(p.optional("MACAddressColon_Value_ConnectionStatus")),
+		UptimeSeconds: p.systemUptime(),
 		CPUPercent:    p.percent("MLG_Home_CPU_Value"),
 		MemoryPercent: p.percent("MLG_Home_MemUsage_Value"),
 	}
@@ -50,6 +48,22 @@ func (d device) status(ctx context.Context) (router.Status, error) {
 		s.FibreUptimeSeconds = new(parseUptime(up))
 	}
 	return s, p.err
+}
+
+// systemUptime adds up the parts of the uptime, of which the router leaves out
+// those that are zero.
+func (p *page) systemUptime() (seconds int64) {
+	found := false
+	for unit, n := range map[string]int64{"Days": 86400, "Hours": 3600, "Minutes": 60} {
+		if id := "MLG_Status_SysUpTime_" + unit + "_Value"; p.has(id) {
+			seconds += n * p.int(id)
+			found = true
+		}
+	}
+	if !found && !p.has("MLG_Home_SysUp") {
+		p.fail("uptime not found")
+	}
+	return seconds
 }
 
 // fibre reads the only page with the optical levels, which is a slow one.

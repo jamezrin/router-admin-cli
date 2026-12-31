@@ -269,19 +269,17 @@ func (o *options) add(value, text string, name func(value, text string) string, 
 	o.list = append(o.list, option{n, value, selected})
 }
 
-// selected returns the only selected option.
+// selected returns the option that a browser would show. The router marks some
+// defaults along with the real value, which comes later, and may not mark an
+// only option.
 func (o options) selected() option {
-	var found []option
-	for _, x := range o.list {
-		if x.selected {
-			found = append(found, x)
+	for _, x := range slices.Backward(o.list) {
+		if x.selected || len(o.list) == 1 {
+			return x
 		}
 	}
-	if len(found) != 1 {
-		o.page.fail("%s has %d options selected instead of 1", o.what, len(found))
-		return option{}
-	}
-	return found[0]
+	o.page.fail("%s has no option selected", o.what)
+	return option{}
 }
 
 func (o options) names() string {
