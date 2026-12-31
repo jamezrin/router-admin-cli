@@ -18,7 +18,6 @@ const (
 	remoteSwitchPage = "RemMagGeneral.cgi"
 	snmpPage         = "RemMagSNMP.cgi"
 	maxTrusted       = 4
-	noAddr           = "0.0.0.0" // an unused end of a range
 )
 
 // remotePage is a page of the panel with one or two services, all of which are

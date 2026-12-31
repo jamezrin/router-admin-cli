@@ -8,11 +8,13 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jamezrin/router-admin-cli/router"
 	"github.com/jamezrin/router-admin-cli/router/drivertest"
@@ -89,7 +91,8 @@ func TestNetwork(t *testing.T) {
 	})
 	equal(t, get(t, r.Network.LAN), router.LAN{
 		IP: ip("192.168.1.1"), Netmask: ip("255.255.255.0"), DHCP: true,
-		PoolStart: ip("192.168.1.33"), PoolEnd: ip("192.168.1.133"), DNS: []netip.Addr{ip("192.168.1.53")},
+		PoolStart: ip("192.168.1.33"), PoolEnd: ip("192.168.1.133"),
+		LeaseTime: router.Duration(12 * time.Hour), DNSMode: router.DNSManual, DNS: []netip.Addr{ip("192.168.1.53")},
 	})
 
 	clients := list(t, r.Network.Clients)
@@ -174,6 +177,8 @@ type fakeRouter struct {
 	security *fakeSecurity
 	dialogs  *fakeDialogs
 	wan      *fakeWAN
+	lan      map[string]*fakeForm // by page
+	names    *fakeNames
 }
 
 const password = "s3cret"
@@ -192,6 +197,8 @@ func newFakeRouter(t testing.TB) *fakeRouter {
 		security: newFakeSecurity(t),
 		dialogs:  newFakeDialogs(t),
 		wan:      newFakeWAN(t),
+		lan:      newLANForms(t),
+		names:    &fakeNames{names: map[string]string{}},
 	}
 }
 
@@ -234,6 +241,12 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.dialogs.serve(w, r)
 	case f.wan.serves(r):
 		f.wan.serve(w, r)
+	case r.URL.Path == "/cgi-bin/"+mapPage:
+		f.names.post(r)
+	case r.URL.Path == "/cgi-bin/connection_table_list.cgi":
+		fmt.Fprint(w, f.names.table(fixture(f.t, "connection_table_list.cgi.html")))
+	case f.lan[path.Base(r.URL.Path)] != nil:
+		f.lan[path.Base(r.URL.Path)].serve(w, r)
 	default:
 		f.replace.WriteString(w, fixture(f.t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
 	}
@@ -288,6 +301,10 @@ var suite = drivertest.Suite{
 				f.security.ignore = true
 				f.dialogs.ignore = true
 				f.wan.ignore = true
+				f.names.ignore = true
+				for _, form := range f.lan {
+					form.ignore = true
+				}
 			},
 		}
 	},

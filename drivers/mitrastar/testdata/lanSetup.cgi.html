@@ -1,0 +1,75 @@
+<script>
+function doDNSTypeChangeFirst(){
+	case 0:
+			var tmp =  "203.0.113.6";
+		if (tmp != "N/A" && tmp != "no attribute information" && tmp != "")
+}
+function doDNSTypeChangeSecond(){
+	case 0:
+			var tmp =  "203.0.113.7";
+		if (tmp != "N/A" && tmp != "no attribute information" && tmp != "")
+}
+function getDhcpOption77(){
+	if("No" == "Yes"){
+	}
+	document.uiViewLanForm.ConSerOpt77.value = base64.decode("");
+	if("No" == "Yes"){
+	}
+	document.uiViewLanForm.ConSer2Opt77.value = base64.decode("");
+}
+function getDhcpOption240(){
+	document.uiViewLanForm.dhcpOption240Value.value = base64.decode("Ojo6OjoyMzkuMC4yLjE6MjIyMjI=");
+	if("Yes" == "Yes"){
+	}
+	document.uiViewLanForm.option240attrid.value ="1";
+	document.uiViewLanForm.dhcpOption240Value_2.value = base64.decode("");
+	if("" == "Yes"){
+	}
+	document.uiViewLanForm.option240attrid_2.value ="";
+}
+function frmLoad() {
+}
+</script>
+<form name="uiViewLanForm">
+<input name="lan_VC" value="1">
+<input name="defaultRoute_isp" value="Internet">
+<input name="LanAliasEnable_H" value="No">
+<input name="uiViewAliasIPAddr" value="">
+<input name="uiViewAliasNetMask" value="">
+<input name="uiViewIPAddr" value="192.168.1.1">
+<input name="uiViewNetMask" value="255.255.255.0">
+<select name="lan_RIP"><option value="RIP1" selected></option><option value="RIP2"></option></select>
+<select name="lan_RIP_Dir"><option value="None" selected></option><option value="Both"></option><option value="IN Only"></option><option value="OUT Only"></option></select>
+<select name="lan_Multicast"><option value="0"></option><option value="1" selected></option></select>
+<input type="radio" name="igmp_snoop_act" value="No"><input type="radio" name="igmp_snoop_act" value="Yes" checked>
+<input type="radio" name="igmp_quickleave_act" value="No"><input type="radio" name="igmp_quickleave_act" value="Yes" checked>
+<input type="radio" name="dhcpTypeRadio" value="0"><input type="radio" name="dhcpTypeRadio" value="1" checked><input type="radio" name="dhcpTypeRadio" value="2">
+<input name="StartIp" value="192.168.1.33">
+<input name="PoolSize" value="101">
+<input type="radio" name="dhcpConSerTypeRadio" value="0"><input type="radio" name="dhcpConSerTypeRadio" value="1" checked>
+<input name="ConSerGateway" value="192.168.1.1">
+<input name="ConSerSubnetMask" value="255.255.255.0">
+<input name="ConSerStart" value="192.168.1.200">
+<input name="ConSerEnd" value="192.168.1.210">
+<input name="ConSerDNS1" value="203.0.113.26">
+<input name="ConSerDNS2" value="">
+<input name="ConSerOpt60" value="VENDORA">
+<input type="radio" name="ConSerOpt60Type" value="Exact"><input type="radio" name="ConSerOpt60Type" value="Prefix"><input type="radio" name="ConSerOpt60Type" value="Suffix"><input type="radio" name="ConSerOpt60Type" value="Substring" checked>
+<input type="radio" name="ConSerVendorIdExRadio" value="0" checked><input type="radio" name="ConSerVendorIdExRadio" value="1">
+<input type="radio" name="dhcpConSer2TypeRadio" value="0"><input type="radio" name="dhcpConSer2TypeRadio" value="1" checked>
+<input name="ConSer2Gateway" value="192.168.1.1">
+<input name="ConSer2SubnetMask" value="255.255.255.0">
+<input name="ConSer2Start" value="192.168.1.211">
+<input name="ConSer2End" value="192.168.1.220">
+<input name="ConSer2DNS1" value="192.168.1.53" disabled>
+<input name="ConSer2DNS2" value="0.0.0.0" disabled>
+<input name="ConSer2Opt60" value="VENDORB">
+<input type="radio" name="ConSer2Opt60Type" value="Exact"><input type="radio" name="ConSer2Opt60Type" value="Prefix"><input type="radio" name="ConSer2Opt60Type" value="Suffix"><input type="radio" name="ConSer2Opt60Type" value="Substring" checked>
+<input type="radio" name="ConSer2VendorIdExRadio" value="0" checked><input type="radio" name="ConSer2VendorIdExRadio" value="1">
+<input name="dhcp_LeaseTime" value="43200">
+<select name="MLG_DNSServer1_LANSetup"><option value="0"></option><option value="1" selected></option><option value="2"></option><option value="3"></option></select>
+<input name="PrimaryDns" value="192.168.1.53">
+<select name="MLG_DNSServer2_LANSetup"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3" selected></option></select>
+<input name="SecondDns" value="0.0.0.0">
+<input name="ServerIp" value="">
+</form>

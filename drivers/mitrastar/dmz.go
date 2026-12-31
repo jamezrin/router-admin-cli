@@ -65,7 +65,7 @@ func (d device) dmzForm(ctx context.Context, before, after router.DMZ) (url.Valu
 	if after.Host == (netip.Addr{}) {
 		return form, nil
 	}
-	lan, err := d.lan(ctx)
+	lan, err := lanSettings{writer{device: d}}.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
