@@ -29,8 +29,9 @@ type app struct {
 func New(drivers []router.Driver) *cobra.Command {
 	a := &app{drivers: drivers}
 	root := &cobra.Command{
-		Use:   "router-admin",
-		Short: "Use your home router's admin panel from the terminal",
+		Use:     "router-admin",
+		Version: version(),
+		Short:   "Use your home router's admin panel from the terminal",
 		Long: "Use your home router's admin panel from the terminal.\n\n" +
 			"The password comes from --password-file, " + envPassword + " or a prompt, in that order.\n" +
 			"Commands that change the router ask first, and accept --dry-run.",

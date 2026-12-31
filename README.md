@@ -31,11 +31,47 @@ Done. The router confirms the change.
 Other MitraStar HGU models may be detected, but are untested and therefore
 read-only.
 
-## Usage
+## Install
+
+Download the archive for your system from the
+[releases](https://github.com/jamezrin/router-admin-cli/releases), if there is one
+yet, and check it before unpacking:
+
+```sh
+sha256sum --ignore-missing -c checksums.txt   # macOS: shasum -a 256 --ignore-missing -c
+tar xzf router-admin-cli_*.tar.gz router-admin
+install router-admin ~/.local/bin/
+```
+
+Or build it from a clone of this repository, with Go:
 
 ```sh
 go install ./cmd/router-admin
 ```
+
+`router-admin --version` tells which one you have.
+
+### Shell completion
+
+```sh
+# Bash, with the bash-completion package
+mkdir -p ~/.local/share/bash-completion/completions
+router-admin completion bash > ~/.local/share/bash-completion/completions/router-admin
+
+# Zsh: any directory of $fpath, before compinit runs
+router-admin completion zsh > "${fpath[1]}/_router-admin"
+
+# Fish
+router-admin completion fish > ~/.config/fish/completions/router-admin.fish
+```
+
+In PowerShell, add this to your `$PROFILE`:
+
+```powershell
+router-admin completion powershell | Out-String | Invoke-Expression
+```
+
+## Usage
 
 | Command | Shows |
 |---|---|
