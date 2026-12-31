@@ -212,6 +212,7 @@ func TestOddRuleCanBeDisabled(t *testing.T) {
 }
 
 func TestSaveNoticesProblems(t *testing.T) {
+	t.Parallel()
 	for name, setup := range map[string]func(*fakeRules){
 		"write ignored":      func(f *fakeRules) { f.ignore = true },
 		"another rule wiped": func(f *fakeRules) { f.onPost = func() { f.slots[1] = "" } },

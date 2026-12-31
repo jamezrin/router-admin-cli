@@ -28,6 +28,8 @@ var (
 	ruleNameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9 _.-]{0,29}[A-Za-z0-9])?$`)
 )
 
+var errEmptyEdit = errors.New("empty edit")
+
 // rule is a port forward and its position in the router's table.
 type rule struct {
 	router.PortForward
@@ -137,7 +139,7 @@ func (f forwardEditor) prepare(ctx context.Context, e router.Edit[router.PortFor
 		return nil, err
 	}
 	if e.Before == nil && e.After == nil {
-		return nil, errors.New("empty edit")
+		return nil, errEmptyEdit
 	}
 
 	slot := -1

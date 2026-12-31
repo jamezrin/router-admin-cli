@@ -1,39 +1,29 @@
 package cli
 
 import (
-	"bufio"
-	"context"
-	"errors"
 	"fmt"
-	"io"
 	"math"
 	"net/netip"
-	"os"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 
 	"github.com/jamezrin/router-admin-cli/router"
 )
 
-type portEdit = router.Edit[router.PortForward]
-
-// planFunc decides what to change given the current rules.
-type planFunc func(rules []router.PortForward) (portEdit, error)
-
-// writeFlags are shared by every command that changes the router.
-type writeFlags struct{ dryRun, yes bool }
-
-func (w *writeFlags) register(cmd *cobra.Command) *cobra.Command {
-	cmd.Flags().BoolVar(&w.dryRun, "dry-run", false, "check and show the change without making it")
-	cmd.Flags().BoolVarP(&w.yes, "yes", "y", false, "do not ask for confirmation")
-	return cmd
+var portKind = kind[router.PortForward]{
+	noun: "rule",
+	pick: func(r *router.Router) router.Lister[router.PortForward] { return r.NAT.Forwards },
+	keys: func(r router.PortForward) []string { return []string{r.ID, r.Name} },
+	describe: func(r router.PortForward) string {
+		return fmt.Sprintf("%s: %s %s -> %s port %s, %s", r.Name, r.Protocol, r.External, r.Target, r.Internal, enabledText(r.Enabled))
+	},
 }
 
 func (a *app) portCmds() []*cobra.Command {
-	return []*cobra.Command{a.portAddCmd(), a.portEditCmd(), a.portToggleCmd("enable", true), a.portToggleCmd("disable", false), a.portRemoveCmd()}
+	cmds := []*cobra.Command{a.portAddCmd(), a.portEditCmd(), removeCmd(a, portKind, "name or id")}
+	return append(cmds, toggleCmds(a, portKind, "name or id", func(r *router.PortForward, on bool) { r.Enabled = on })...)
 }
 
 // ruleFlags describe a rule on the command line.
@@ -100,7 +90,7 @@ func (a *app) portAddCmd() *cobra.Command {
 			if err := f.apply(cmd, &r); err != nil {
 				return err
 			}
-			return a.editPorts(cmd, w, func([]router.PortForward) (portEdit, error) { return portEdit{After: &r}, nil })
+			return addItem(a, cmd, w, portKind, r)
 		},
 	}
 	f.register(cmd, "tcp")
@@ -119,163 +109,12 @@ func (a *app) portEditCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "edit <name or id>", Short: "Change the given fields of a rule", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.editPorts(cmd, w, replaceRule(args[0], func(r *router.PortForward) error { return f.apply(cmd, r) }))
+			return replaceItem(a, cmd, w, portKind, args[0], func(r *router.PortForward) error { return f.apply(cmd, r) })
 		},
 	}
 	f.register(cmd, "")
 	cmd.MarkFlagsOneRequired("name", "protocol", "target", "external", "internal")
 	return w.register(cmd)
-}
-
-func (a *app) portToggleCmd(verb string, enabled bool) *cobra.Command {
-	var w writeFlags
-	return w.register(&cobra.Command{
-		Use: verb + " <name or id>", Short: strings.ToUpper(verb[:1]) + verb[1:] + " a rule", Args: cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.editPorts(cmd, w, replaceRule(args[0], func(r *router.PortForward) error {
-				r.Enabled = enabled
-				return nil
-			}))
-		},
-	})
-}
-
-func (a *app) portRemoveCmd() *cobra.Command {
-	var w writeFlags
-	return w.register(&cobra.Command{
-		Use: "rm <name or id>", Short: "Remove a rule", Args: cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.editPorts(cmd, w, func(rules []router.PortForward) (portEdit, error) {
-				r, err := findRule(rules, args[0])
-				return portEdit{Before: &r}, err
-			})
-		},
-	})
-}
-
-func replaceRule(key string, change func(*router.PortForward) error) planFunc {
-	return func(rules []router.PortForward) (portEdit, error) {
-		before, err := findRule(rules, key)
-		if err != nil {
-			return portEdit{}, err
-		}
-		after := before
-		if err := change(&after); err != nil {
-			return portEdit{}, err
-		}
-		return portEdit{Before: &before, After: &after}, nil
-	}
-}
-
-// findRule finds the only rule with a name or id.
-func findRule(rules []router.PortForward, key string) (router.PortForward, error) {
-	var found []router.PortForward
-	for _, r := range rules {
-		if r.Name == key || r.ID == key {
-			found = append(found, r)
-		}
-	}
-	switch len(found) {
-	case 0:
-		return router.PortForward{}, fmt.Errorf("no rule has the name or id %q", key)
-	case 1:
-		return found[0], nil
-	}
-	ids := make([]string, len(found))
-	for i, r := range found {
-		ids[i] = fmt.Sprintf("%s (%s)", r.ID, r.Name)
-	}
-	return router.PortForward{}, fmt.Errorf("%q matches several rules: %s", key, strings.Join(ids, ", "))
-}
-
-// editResult is the JSON output of commands that change the router.
-type editResult struct {
-	portEdit
-	Applied bool `json:"applied"`
-}
-
-// editPorts plans, shows, confirms and saves a change to the port rules.
-func (a *app) editPorts(cmd *cobra.Command, w writeFlags, plan planFunc) error {
-	tty := term.IsTerminal(int(os.Stdin.Fd()))
-	if !w.dryRun && !w.yes && !tty {
-		return errors.New("refusing to change the router without confirmation: use --yes or --dry-run")
-	}
-	return a.session(cmd, func(ctx context.Context, r *router.Router) error {
-		ed, err := router.Editable(r.NAT.Forwards)
-		if err != nil {
-			return err
-		}
-		rules, err := ed.List(ctx)
-		if err != nil {
-			return err
-		}
-		e, err := plan(rules)
-		if err != nil {
-			return err
-		}
-		msg := cmd.ErrOrStderr()
-		if e.Before != nil && e.After != nil && *e.Before == *e.After {
-			fmt.Fprintln(msg, "Nothing to change.")
-			return a.printEdit(cmd.OutOrStdout(), e, false)
-		}
-		if err := ed.Check(ctx, e); err != nil {
-			return err
-		}
-		showEdit(msg, e)
-		if w.dryRun {
-			fmt.Fprintln(msg, "Dry run: nothing was changed.")
-			return a.printEdit(cmd.OutOrStdout(), e, false)
-		}
-		if !w.yes {
-			if err := confirm(cmd.Context(), msg, cmd.InOrStdin()); err != nil {
-				return err
-			}
-		}
-		// Time spent at the prompt does not count.
-		ctx, cancel := context.WithTimeout(cmd.Context(), a.timeout)
-		defer cancel()
-		if err := router.Save(ctx, ed, e); err != nil {
-			return err
-		}
-		fmt.Fprintln(msg, "Done. The router confirms the change.")
-		return a.printEdit(cmd.OutOrStdout(), e, true)
-	})
-}
-
-func (a *app) printEdit(w io.Writer, e portEdit, applied bool) error {
-	if !a.json {
-		return nil
-	}
-	return a.print(w, editResult{e, applied}, nil)
-}
-
-func showEdit(w io.Writer, e portEdit) {
-	line := func(sign string, r *router.PortForward) {
-		if r == nil {
-			return
-		}
-		state := "enabled"
-		if !r.Enabled {
-			state = "disabled"
-		}
-		fmt.Fprintf(w, "%s %s: %s %s -> %s port %s, %s\n", sign, printable(r.Name), r.Protocol, r.External, r.Target, r.Internal, state)
-	}
-	line("-", e.Before)
-	line("+", e.After)
-}
-
-func confirm(ctx context.Context, w io.Writer, in io.Reader) error {
-	fmt.Fprint(w, "Make this change? [y/N] ")
-	answer, err := await(ctx, func() (string, error) { return bufio.NewReader(in).ReadString('\n') })
-	if err != nil && !errors.Is(err, io.EOF) {
-		fmt.Fprintln(w)
-		return err
-	}
-	switch strings.ToLower(strings.TrimSpace(answer)) {
-	case "y", "yes":
-		return nil
-	}
-	return errors.New("cancelled; nothing was changed")
 }
 
 func parseProtocol(s string) (router.Protocol, error) {

@@ -8,8 +8,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/PuerkitoBio/goquery"
-
 	"github.com/jamezrin/router-admin-cli/router"
 )
 
@@ -23,19 +21,24 @@ type postFunc func(ctx context.Context, path string, form url.Values) error
 func newRouter(fetch fetchFunc, post postFunc, closer io.Closer) *router.Router {
 	d := device{fetch}
 	var forwards router.Lister[router.PortForward] = router.ListerFunc[router.PortForward](d.forwards)
+	var leases router.Lister[router.StaticLease] = router.ListerFunc[router.StaticLease](d.leases)
+	var staticDHCP router.Reader[router.StaticDHCP] = router.ReaderFunc[router.StaticDHCP](d.staticDHCP)
 	if post != nil {
 		forwards = forwardEditor{d, post}
+		leases = leaseEditor{d, post}
+		staticDHCP = staticDHCPSwitch{d, post}
 	}
 	return &router.Router{
 		System: router.System{
 			Status: router.ReaderFunc[router.Status](d.status),
 		},
 		Network: router.Network{
-			WAN:     router.ListerFunc[router.WAN](d.wan),
-			LAN:     router.ReaderFunc[router.LAN](d.lan),
-			Clients: router.ListerFunc[router.Client](d.clients),
-			Leases:  router.ListerFunc[router.StaticLease](d.leases),
-			Traffic: router.ListerFunc[router.Traffic](d.traffic),
+			WAN:        router.ListerFunc[router.WAN](d.wan),
+			LAN:        router.ReaderFunc[router.LAN](d.lan),
+			Clients:    router.ListerFunc[router.Client](d.clients),
+			Leases:     leases,
+			StaticDHCP: staticDHCP,
+			Traffic:    router.ListerFunc[router.Traffic](d.traffic),
 		},
 		WiFi: router.WiFi{
 			Radios:   router.ListerFunc[router.Radio](d.radios),
@@ -156,10 +159,7 @@ func (d device) lan(ctx context.Context) (router.LAN, error) {
 	}
 	l.PoolStart = p.addr("StartIpv4", p.find(poolStartRe, "DHCP pool start"))
 	size := p.atoi("poolcount", p.jsVar("poolcount"))
-	l.PoolEnd = l.PoolStart
-	for i := 1; i < size && l.PoolEnd.IsValid(); i++ {
-		l.PoolEnd = l.PoolEnd.Next()
-	}
+	l.PoolEnd = lastAddr(l.PoolStart, size)
 	return l, p.err
 }
 
@@ -181,32 +181,6 @@ func (d device) clients(ctx context.Context) ([]router.Client, error) {
 			IP:   optionalAddr(p.text(fmt.Sprintf("MLG_IP_Address_%d", i))),
 		})
 	}
-	return out, p.err
-}
-
-// leases reads cells by position: the header has ids, but the rows were never
-// seen on real hardware, so theirs are unknown.
-func (d device) leases(ctx context.Context) ([]router.StaticLease, error) {
-	p, err := d.page(ctx, "dhcp_static_list.cgi")
-	if err != nil {
-		return nil, err
-	}
-	if !p.has("StaticDHCP_MACAddr_text") {
-		p.fail("static lease table not found")
-	}
-	var out []router.StaticLease
-	p.doc.Find("tr").Each(func(i int, tr *goquery.Selection) {
-		td := tr.Find("td")
-		if i == 0 || td.Length() < 4 {
-			return
-		}
-		icon, _ := td.Eq(1).Find("img").Attr("src")
-		out = append(out, router.StaticLease{
-			Enabled: strings.Contains(icon, "active_on"),
-			MAC:     mac(clean(td.Eq(2).Text())),
-			IP:      p.addr("static lease", clean(td.Eq(3).Text())),
-		})
-	})
 	return out, p.err
 }
 
@@ -327,7 +301,7 @@ func (d device) allNetworks(ctx context.Context) ([]network, error) {
 			out = append(out, network{router.WiFiNetwork{
 				SSID:     p.text(fmt.Sprintf("SSID_MoreAP%s_%d", b.moreSuffix, i)),
 				Band:     b.name,
-				Enabled:  on && strings.Contains(icon, "active_on"),
+				Enabled:  on && iconOn(icon),
 				Security: p.text(fmt.Sprintf("AuthMode_MoreAP%s_%d", b.moreSuffix, i)),
 			}, b, i})
 		}

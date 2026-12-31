@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"time"
 )
 
@@ -17,8 +18,8 @@ var (
 	ErrUnverified = errors.New("the router's settings are not what was expected after the change; check them")
 )
 
-// Edit changes one item of a list. A nil Before adds After, a nil After removes
-// Before, and otherwise After replaces Before.
+// Edit changes a setting or one item of a list. In a list, a nil Before adds
+// After and a nil After removes Before. Otherwise After replaces Before.
 type Edit[T any] struct {
 	Before *T `json:"before"`
 	After  *T `json:"after"`
@@ -28,6 +29,18 @@ type Edit[T any] struct {
 // that every write is checked and verified in the same way.
 type Editor[T any] interface {
 	Lister[T]
+	Writer[T]
+}
+
+// Setting is a single value that can be changed. Use SaveSetting rather than
+// calling Apply.
+type Setting[T any] interface {
+	Reader[T]
+	Writer[T]
+}
+
+// Writer makes changes to a feature.
+type Writer[T any] interface {
 	// Check reports why the router would refuse e. It never writes.
 	Check(ctx context.Context, e Edit[T]) error
 	// Apply writes e. It must return ErrStale without writing if e.Before is no
@@ -55,6 +68,18 @@ func Editable[T any](l Lister[T]) (Editor[T], error) {
 	return e, nil
 }
 
+// Changeable returns r as a Setting, or ErrReadOnly or ErrUnsupported.
+func Changeable[T any](r Reader[T]) (Setting[T], error) {
+	if r == nil {
+		return nil, ErrUnsupported
+	}
+	s, ok := r.(Setting[T])
+	if !ok {
+		return nil, ErrReadOnly
+	}
+	return s, nil
+}
+
 // writeTimeout bounds a write and its verification.
 const writeTimeout = 45 * time.Second
 
@@ -69,7 +94,25 @@ func Save[T Item[T]](ctx context.Context, ed Editor[T], e Edit[T]) error {
 	if err != nil {
 		return err
 	}
-	if err := ed.Check(ctx, e); err != nil {
+	want := expected(before, e)
+	return write(ctx, ed, e, func(ctx context.Context) (bool, error) {
+		after, err := ed.List(ctx)
+		return sameItems(want, count(after)), err
+	})
+}
+
+// SaveSetting checks and applies e, then reads the setting back to confirm it.
+// Once the write starts, cancelling ctx does not stop it.
+func SaveSetting[T any](ctx context.Context, s Setting[T], e Edit[T]) error {
+	return write(ctx, s, e, func(ctx context.Context) (bool, error) {
+		after, err := s.Get(ctx)
+		return err == nil && reflect.DeepEqual(after, *e.After), err
+	})
+}
+
+// write checks and applies e once, then waits until verify succeeds.
+func write[T any](ctx context.Context, w Writer[T], e Edit[T], verify func(context.Context) (bool, error)) error {
+	if err := w.Check(ctx, e); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
@@ -77,14 +120,14 @@ func Save[T Item[T]](ctx context.Context, ed Editor[T], e Edit[T]) error {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
-	if err := ed.Apply(ctx, e); err != nil {
+	if err := w.Apply(ctx, e); err != nil {
 		return err
 	}
-	want := expected(before, e)
+	var err error
 	for _, d := range verifyDelays {
 		time.Sleep(d)
-		var after []T
-		if after, err = ed.List(ctx); err == nil && sameItems(want, count(after)) {
+		var ok bool
+		if ok, err = verify(ctx); err == nil && ok {
 			return nil
 		}
 	}

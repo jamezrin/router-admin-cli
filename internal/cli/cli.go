@@ -40,7 +40,7 @@ func New(drivers []router.Driver) *cobra.Command {
 		Short: "Use your home router's admin panel from the terminal",
 		Long: "Use your home router's admin panel from the terminal.\n\n" +
 			"The password comes from --password-file, " + envPassword + " or a prompt, in that order.\n" +
-			"Only the ports subcommands change settings. They ask first, and accept --dry-run.",
+			"Only subcommands of ports and leases change settings. They ask first, and accept --dry-run.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -68,7 +68,7 @@ func New(drivers []router.Driver) *cobra.Command {
 		getCmd(a, "lan", "Show LAN and DHCP settings", func(r *router.Router) router.Reader[router.LAN] { return r.Network.LAN }, lanTable),
 		listCmd(a, "wan", "List WAN connections", func(r *router.Router) router.Lister[router.WAN] { return r.Network.WAN }, wanTable),
 		listCmd(a, "clients", "List devices on the network", func(r *router.Router) router.Lister[router.Client] { return r.Network.Clients }, clientTable),
-		listCmd(a, "leases", "List static DHCP leases", func(r *router.Router) router.Lister[router.StaticLease] { return r.Network.Leases }, leaseTable),
+		a.leasesCmd(),
 		listCmd(a, "traffic", "Show bytes sent and received per interface", func(r *router.Router) router.Lister[router.Traffic] { return r.Network.Traffic }, trafficTable),
 		ports,
 		wifi,
@@ -78,7 +78,7 @@ func New(drivers []router.Driver) *cobra.Command {
 
 // getCmd builds a command that shows one feature with a single value.
 func getCmd[T any](a *app, use, short string, pick func(*router.Router) router.Reader[T], table func(T) [][]string) *cobra.Command {
-	return a.featureCmd(use, short, func(ctx context.Context, r *router.Router) (any, [][]string, error) {
+	return a.featureCmd(use, short, func(ctx context.Context, r *router.Router, _ io.Writer) (any, [][]string, error) {
 		v, err := router.Get(ctx, pick(r))
 		if err != nil {
 			return nil, nil, err
@@ -90,7 +90,7 @@ func getCmd[T any](a *app, use, short string, pick func(*router.Router) router.R
 // listCmd builds a command that shows one feature with many values. The first
 // table row is the header.
 func listCmd[T any](a *app, use, short string, pick func(*router.Router) router.Lister[T], table func([]T) [][]string) *cobra.Command {
-	return a.featureCmd(use, short, func(ctx context.Context, r *router.Router) (any, [][]string, error) {
+	return a.featureCmd(use, short, func(ctx context.Context, r *router.Router, _ io.Writer) (any, [][]string, error) {
 		v, err := router.List(ctx, pick(r))
 		if err != nil {
 			return nil, nil, err
@@ -102,7 +102,7 @@ func listCmd[T any](a *app, use, short string, pick func(*router.Router) router.
 	})
 }
 
-type readFunc func(context.Context, *router.Router) (value any, table [][]string, err error)
+type readFunc func(ctx context.Context, r *router.Router, notes io.Writer) (value any, table [][]string, err error)
 
 func (a *app) featureCmd(use, short string, read readFunc) *cobra.Command {
 	return &cobra.Command{
@@ -113,7 +113,7 @@ func (a *app) featureCmd(use, short string, read readFunc) *cobra.Command {
 				table [][]string
 			)
 			err := a.session(cmd, func(ctx context.Context, r *router.Router) (err error) {
-				v, table, err = read(ctx, r)
+				v, table, err = read(ctx, r, cmd.ErrOrStderr())
 				return err
 			})
 			if err != nil {

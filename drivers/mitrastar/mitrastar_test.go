@@ -107,17 +107,6 @@ func TestNetwork(t *testing.T) {
 	equal(t, traffic[3], router.Traffic{Interface: "LAN1", SentBytes: 1001, ReceivedBytes: 2001})
 }
 
-func TestLeases(t *testing.T) {
-	if got := list(t, saved(t, nil).Network.Leases); len(got) != 0 {
-		t.Errorf("got %v, want none", got)
-	}
-	// Assumed from the header, as no router with leases was available.
-	page := `<table><tr><td></td><td><span id="StaticDHCP_Status_text"></span></td><td><span id="StaticDHCP_MACAddr_text"></span></td><td></td><td></td></tr>
-		<tr><td>1</td><td><img src="/html/images/i_active_on.gif"></td><td>02:00:00:00:00:AA</td><td>192.168.1.9</td><td></td></tr></table>`
-	equal(t, list(t, saved(t, map[string]string{"dhcp_static_list.cgi": page}).Network.Leases),
-		[]router.StaticLease{{MAC: "02:00:00:00:00:aa", IP: ip("192.168.1.9"), Enabled: true}})
-}
-
 func TestWiFi(t *testing.T) {
 	r := saved(t, nil)
 	equal(t, list(t, r.WiFi.Radios), []router.Radio{
@@ -157,6 +146,7 @@ func TestChangedPagesFail(t *testing.T) {
 	_, errs["wan"] = r.Network.WAN.List(ctx)
 	_, errs["clients"] = r.Network.Clients.List(ctx)
 	_, errs["leases"] = r.Network.Leases.List(ctx)
+	_, errs["staticDHCP"] = r.Network.StaticDHCP.Get(ctx)
 	_, errs["traffic"] = r.Network.Traffic.List(ctx)
 	_, errs["radios"] = r.WiFi.Radios.List(ctx)
 	_, errs["networks"] = r.WiFi.Networks.List(ctx)
@@ -175,6 +165,7 @@ type fakeRouter struct {
 	requests []string
 	expired  bool
 	rules    *fakeRules
+	leases   *fakeLeases
 }
 
 func newFakeRouter(t *testing.T, password string) *fakeRouter {
@@ -201,6 +192,8 @@ func newFakeRouter(t *testing.T, password string) *fakeRouter {
 		case r.URL.Path == logoutPath:
 		case r.URL.Path == "/cgi-bin/"+forwardsPage && f.rules != nil:
 			f.rules.serve(w, r)
+		case f.leases != nil && f.leases.serves(r.URL.Path):
+			f.leases.serve(w, r)
 		default:
 			fmt.Fprint(w, fixture(t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
 		}
@@ -226,6 +219,7 @@ func TestSession(t *testing.T) {
 	list(t, r.Network.WAN)
 	list(t, r.Network.Clients)
 	list(t, r.Network.Leases)
+	get(t, r.Network.StaticDHCP)
 	list(t, r.Network.Traffic)
 	list(t, r.WiFi.Radios)
 	list(t, r.WiFi.Stations)

@@ -74,9 +74,9 @@ func clientTable(v []router.Client) [][]string {
 }
 
 func leaseTable(v []router.StaticLease) [][]string {
-	rows := [][]string{{"MAC", "IP", "ENABLED"}}
+	rows := [][]string{{"ID", "MAC", "IP", "ENABLED"}}
 	for _, l := range v {
-		rows = append(rows, []string{l.MAC, addr(l.IP), yesNo(l.Enabled)})
+		rows = append(rows, []string{l.ID, l.MAC, addr(l.IP), yesNo(l.Enabled)})
 	}
 	return rows
 }
@@ -145,6 +145,13 @@ func yesNo(b bool) string {
 		return "yes"
 	}
 	return "no"
+}
+
+func enabledText(b bool) string {
+	if b {
+		return "enabled"
+	}
+	return "disabled"
 }
 
 func onOff(b bool) string {

@@ -19,6 +19,7 @@ type fakeDriver struct {
 	closed   int
 	rules    []router.PortForward // nil makes port forwards unsupported
 	saved    []router.Edit[router.PortForward]
+	leases   *fakeLeases // nil makes leases read-only
 }
 
 func (d *fakeDriver) List(context.Context) ([]router.PortForward, error) { return d.rules, nil }
@@ -60,6 +61,9 @@ func (d *fakeDriver) Open(_ context.Context, _ string, c router.Credentials) (*r
 	}
 	if d.rules != nil {
 		r.NAT.Forwards = d
+	}
+	if d.leases != nil {
+		r.Network.Leases, r.Network.StaticDHCP = d.leases, &d.leases.on
 	}
 	return r, nil
 }
@@ -180,7 +184,7 @@ func TestPortCommandsThatMustNotWrite(t *testing.T) {
 		"dry run":         {[]string{"rm", "web", "--dry-run"}, ""},
 		"no confirmation": {[]string{"rm", "web"}, "--yes"},
 		"no change":       {[]string{"enable", "web", "--yes"}, ""},
-		"unknown rule":    {[]string{"rm", "nope", "--yes"}, "no rule"},
+		"unknown rule":    {[]string{"rm", "nope", "--yes"}, "no rule matches"},
 		"repeated name":   {[]string{"rm", "dup", "--yes"}, "several rules"},
 		"name is also id": {[]string{"rm", "0", "--yes"}, "several rules"},
 		"bad port":        {[]string{"edit", "web", "--external", "70000", "--yes"}, "--external"},

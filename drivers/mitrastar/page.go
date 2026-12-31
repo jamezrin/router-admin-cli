@@ -56,6 +56,15 @@ func (p *page) attr(id, name string) string {
 	return v
 }
 
+// input returns the value of a form field.
+func (p *page) input(name string) string {
+	v, ok := p.doc.Find(`input[name="` + name + `"]`).First().Attr("value")
+	if !ok {
+		p.fail("field %s not found", name)
+	}
+	return v
+}
+
 func (p *page) checked(id string) bool {
 	if !p.has(id) {
 		p.fail("%s not found", id)
@@ -142,6 +151,9 @@ func (p *page) floatVar(name string) float64 {
 	}
 	return f
 }
+
+// iconOn reports whether a status icon shows an active item.
+func iconOn(src string) bool { return strings.Contains(src, "active_on") }
 
 // clean collapses whitespace, including the non-breaking spaces of the pages.
 func clean(s string) string { return strings.Join(strings.Fields(s), " ") }

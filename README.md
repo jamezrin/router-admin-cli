@@ -12,7 +12,8 @@ Driver  mitrastar
 Tested  yes
 ```
 
-It reads most of what the panel shows, and can change port forwarding rules.
+It reads most of what the panel shows, and can change port forwarding rules and
+static DHCP leases.
 
 ```console
 $ router-admin ports add --name web --target 192.168.1.50 --external 443 --internal 8443
@@ -65,11 +66,29 @@ password is never retried.
 | `ports enable <rule>`, `ports disable <rule>` | Turns a rule on or off |
 | `ports rm <rule>` | Removes a rule |
 
-A rule is given by name or id. Each command shows the change and asks first; use
-`--dry-run` to only check it, or `--yes` to skip the question in scripts.
+A rule is given by name or id.
 
-After writing, the list is read back to confirm that the rule, and nothing else,
-changed. Writes are never retried.
+### Changing static leases
+
+| Command | Does |
+|---|---|
+| `leases add --mac <mac> --ip <ip>` | Always gives a device the same address (`--disabled` adds it turned off) |
+| `leases edit <lease>` | Changes the `--mac` or `--ip` of a lease |
+| `leases enable <lease>`, `leases disable <lease>` | Turns a lease on or off |
+| `leases rm <lease>` | Removes a lease |
+| `leases switch on`, `leases switch off` | Makes the router honour or ignore all leases |
+
+A lease is given by MAC address, IP address or id. The address must be in the
+router's DHCP range. MitraStar routers hold up to 8 leases, and may come with the
+switch off, in which case `leases` says so.
+
+### How changes are made
+
+Each command shows the change and asks first; use `--dry-run` to only check it,
+or `--yes` to skip the question in scripts.
+
+After writing, the settings are read back to confirm the change, and that no
+other rule or lease of the list was affected. Writes are never retried.
 
 ## Adding a router
 
@@ -77,7 +96,8 @@ changed. Writes are never retried.
 - `drivers/<family>/` implements them for routers that share a protocol. Leave a
   feature nil if the router lacks it. A family is not an ISP: Movistar's Askey
   and MitraStar routers have nothing in common.
-- Lists that can be changed implement `router.Editor`. Leave a model read-only
+- Lists that can be changed implement `router.Editor`, and single values
+  `router.Setting`. Leave a model read-only
   until its writes were tried on real hardware.
 - `cmd/router-admin` lists the drivers.
 
