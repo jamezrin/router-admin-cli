@@ -8,6 +8,7 @@ import (
 type StaticLease struct {
 	// ID is assigned by the router and may change when other leases do.
 	ID      string     `json:"id"`
+	Name    string     `json:"name,omitempty"` // empty if the router has none
 	MAC     string     `json:"mac"`
 	IP      netip.Addr `json:"ip"`
 	Enabled bool       `json:"enabled"`

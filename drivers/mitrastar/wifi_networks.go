@@ -23,7 +23,7 @@ func (d device) allNetworks(ctx context.Context) ([]network, error) {
 	for _, b := range bands {
 		on := status.text(b.status) == "On"
 		out = append(out, network{router.WiFiNetwork{
-			SSID: status.text(b.ssid), Band: b.name, Enabled: on, Security: status.text(b.security),
+			ID: b.radio + "-0", SSID: status.text(b.ssid), Radio: b.radio, Band: b.name, Enabled: on, Security: status.text(b.security),
 		}, b, 0})
 
 		p, err := d.page(ctx, b.morePage)
@@ -38,7 +38,9 @@ func (d device) allNetworks(ctx context.Context) ([]network, error) {
 		for ; p.has(fmt.Sprintf("SSID_MoreAP%s_%d", b.moreSuffix, i)); i++ {
 			icon := p.attr(fmt.Sprintf("Active_status_icon%s_%d", b.moreSuffix, i), "src")
 			out = append(out, network{router.WiFiNetwork{
+				ID:       fmt.Sprintf("%s-%d", b.radio, i),
 				SSID:     p.text(fmt.Sprintf("SSID_MoreAP%s_%d", b.moreSuffix, i)),
+				Radio:    b.radio,
 				Band:     b.name,
 				Enabled:  on && iconOn(icon),
 				Security: p.text(fmt.Sprintf("AuthMode_MoreAP%s_%d", b.moreSuffix, i)),

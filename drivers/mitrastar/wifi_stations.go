@@ -38,6 +38,7 @@ func (d device) stations(ctx context.Context) ([]router.Station, error) {
 				MAC:      mac(p.text(fmt.Sprintf("Sta_Info_MAC_Address%s_%d", sfx, i))),
 				IP:       optionalAddr(p.optional(fmt.Sprintf("Sta_Info_IP_Address%s_%d", sfx, i))),
 				SSID:     n.SSID,
+				Radio:    n.Radio,
 				Band:     n.Band,
 				RateMbps: int(p.int(fmt.Sprintf("Sta_Info_%s%s_%d", rate, sfx, i))),
 				RSSIDBm:  int(p.int(fmt.Sprintf("Sta_Info_RSSI_VALUE%s_%d", sfx, i))),

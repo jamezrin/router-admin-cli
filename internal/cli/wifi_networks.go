@@ -12,9 +12,9 @@ func (a *app) wifiNetworksCmd() *cobra.Command {
 }
 
 func networkTable(v []router.WiFiNetwork) [][]string {
-	rows := [][]string{{"SSID", "BAND", "ENABLED", "SECURITY"}}
+	rows := [][]string{{"ID", "SSID", "BAND", "ENABLED", "SECURITY"}}
 	for _, n := range v {
-		rows = append(rows, []string{n.SSID, string(n.Band), yesNo(n.Enabled), n.Security})
+		rows = append(rows, []string{n.ID, n.SSID, string(n.Band), yesNo(n.Enabled), n.Security})
 	}
 	return rows
 }

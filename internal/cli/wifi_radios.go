@@ -14,13 +14,13 @@ func (a *app) wifiRadiosCmd() *cobra.Command {
 }
 
 func radioTable(v []router.Radio) [][]string {
-	rows := [][]string{{"BAND", "ENABLED", "CHANNEL", "MODE", "MAC"}}
+	rows := [][]string{{"NAME", "BAND", "ENABLED", "CHANNEL", "MODE", "MAC"}}
 	for _, r := range v {
 		channel := "-"
 		if r.Channel != 0 {
 			channel = strconv.Itoa(r.Channel)
 		}
-		rows = append(rows, []string{string(r.Band), yesNo(r.Enabled), channel, dash(r.Mode), dash(r.MAC)})
+		rows = append(rows, []string{r.Name, string(r.Band), yesNo(r.Enabled), channel, dash(r.Mode), dash(r.MAC)})
 	}
 	return rows
 }

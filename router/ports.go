@@ -49,6 +49,10 @@ type PortForward struct {
 	External PortRange  `json:"external"`
 	Internal PortRange  `json:"internal"`
 	Enabled  bool       `json:"enabled"`
+	// Restriction describes what else limits the rule, such as "only from
+	// 198.51.100.0/24", so that it does not look like an open one. It is only
+	// for reading.
+	Restriction string `json:"restriction,omitempty"`
 }
 
 func (p PortForward) WithoutID() PortForward {
