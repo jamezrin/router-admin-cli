@@ -41,7 +41,7 @@ type namedDriver struct {
 
 func (d *namedDriver) Name() string { return d.name }
 
-func (d *namedDriver) Detect(context.Context, string) (router.Identity, error) {
+func (d *namedDriver) Detect(context.Context, router.Endpoint) (router.Identity, error) {
 	d.detected++
 	if d.model == "" {
 		return router.Identity{}, router.ErrNotDetected
@@ -49,12 +49,12 @@ func (d *namedDriver) Detect(context.Context, string) (router.Identity, error) {
 	return router.Identity{Driver: d.name, Model: d.model}, nil
 }
 
-func (d *namedDriver) Open(ctx context.Context, base string, c router.Credentials) (*router.Router, error) {
-	d.sent = append(d.sent, strings.TrimSpace(c.Username+" "+c.Password)+" to "+base)
+func (d *namedDriver) Open(ctx context.Context, e router.Endpoint, c router.Credentials) (*router.Router, error) {
+	d.sent = append(d.sent, strings.TrimSpace(c.Username+" "+c.Password)+" to "+e.URL)
 	if c.Password != d.accepts {
 		return nil, router.ErrBadPassword
 	}
-	return d.fakeDriver.Open(ctx, base, c)
+	return d.fakeDriver.Open(ctx, e, c)
 }
 
 // home is a fresh config and keyring, and two drivers of which b finds a router.

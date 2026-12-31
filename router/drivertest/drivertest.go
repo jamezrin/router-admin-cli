@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -77,6 +78,7 @@ var checks = []check{
 	{"reports an expired session", checkExpired},
 	{"close logs out", checkClose},
 	{"logs in again", checkReopen},
+	{"only talks to who it trusts", checkCertificate},
 }
 
 // Run checks the promises about sessions and reading.
@@ -88,7 +90,7 @@ func Run(t *testing.T, s Suite) {
 
 func checkDetect(t testing.TB, s Suite) {
 	srv := s.serve(t)
-	id, err := s.Driver.Detect(t.Context(), srv.URL)
+	id, err := s.Driver.Detect(t.Context(), srv.endpoint())
 	if err != nil || id != s.Identity {
 		t.Errorf("got %+v, %v, want %+v", id, err, s.Identity)
 	}
@@ -102,7 +104,7 @@ func checkOtherRouters(t testing.TB, s Suite) {
 		"forbidden":  func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) },
 	} {
 		srv := httptest.NewServer(h)
-		_, err := s.Driver.Detect(t.Context(), srv.URL)
+		_, err := s.Driver.Detect(t.Context(), router.Endpoint{URL: srv.URL})
 		srv.Close()
 		if !errors.Is(err, router.ErrNotDetected) {
 			t.Errorf("%s: got %v, want ErrNotDetected", name, err)
@@ -114,7 +116,7 @@ func checkWrongPassword(t testing.TB, s Suite) {
 	srv := s.serve(t)
 	c := s.Credentials
 	c.Password += "-wrong"
-	if _, err := s.Driver.Open(t.Context(), srv.URL, c); !errors.Is(err, router.ErrBadPassword) {
+	if _, err := s.Driver.Open(t.Context(), srv.endpoint(), c); !errors.Is(err, router.ErrBadPassword) {
 		t.Errorf("got %v, want ErrBadPassword", err)
 	}
 	if n := srv.count(Login); n != 1 {
@@ -162,7 +164,7 @@ func checkClose(t testing.TB, s Suite) {
 	srv := s.serve(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	r, err := s.Driver.Open(ctx, srv.URL, s.Credentials)
+	r, err := s.Driver.Open(ctx, srv.endpoint(), s.Credentials)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,6 +204,41 @@ func checkReopen(t testing.TB, s Suite) {
 		}
 	}
 	srv.wantWrites(t, 0)
+}
+
+func checkCertificate(t testing.TB, s Suite) {
+	srv := s.serveWith(t, func(h http.Handler) *httptest.Server {
+		srv := httptest.NewUnstartedServer(h)
+		srv.Config.ErrorLog = log.New(io.Discard, "", 0) // refused certificates are expected
+		srv.StartTLS()
+		return srv
+	})
+	cert := router.FingerprintOf(srv.Certificate())
+	for name, trusted := range map[string]router.Fingerprint{"unknown": {}, "changed": {1}} {
+		e := router.Endpoint{URL: srv.URL, Certificate: trusted}
+		_, derr := s.Driver.Detect(t.Context(), e)
+		_, oerr := s.Driver.Open(t.Context(), e, s.Credentials)
+		for _, err := range []error{derr, oerr} {
+			var ce *router.CertificateError
+			if !errors.As(err, &ce) || ce.Got != cert || ce.Want != trusted {
+				t.Errorf("%s: got %v, want a CertificateError", name, err)
+			}
+		}
+	}
+	if seen := srv.requests(); len(seen) != 0 {
+		t.Errorf("sent %v to a router that is not trusted", seen)
+	}
+	e := router.Endpoint{URL: srv.URL, Certificate: cert}
+	if _, err := s.Driver.Detect(t.Context(), e); err != nil {
+		t.Error(err)
+	}
+	r, err := s.Driver.Open(t.Context(), e, s.Credentials)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Close(); err != nil {
+		t.Error(err)
+	}
 }
 
 // feature is something a router can read.
@@ -265,18 +302,22 @@ type server struct {
 	answers map[Kind]http.HandlerFunc // used instead of the fake
 }
 
-func (s Suite) serve(t testing.TB) *server {
+func (s Suite) serve(t testing.TB) *server { return s.serveWith(t, httptest.NewServer) }
+
+func (s Suite) serveWith(t testing.TB, start func(http.Handler) *httptest.Server) *server {
 	srv := &server{fake: s.New(t), answers: map[Kind]http.HandlerFunc{}}
-	srv.Server = httptest.NewServer(srv)
+	srv.Server = start(srv)
 	t.Cleanup(srv.Close)
 	return srv
 }
+
+func (s *server) endpoint() router.Endpoint { return router.Endpoint{URL: s.URL} }
 
 // open logs in to a new server and forgets the requests that took.
 func (s Suite) open(t testing.TB) (*server, *router.Router) {
 	t.Helper()
 	srv := s.serve(t)
-	r, err := s.Driver.Open(t.Context(), srv.URL, s.Credentials)
+	r, err := s.Driver.Open(t.Context(), srv.endpoint(), s.Credentials)
 	if err != nil {
 		t.Fatal(err)
 	}

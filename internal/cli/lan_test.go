@@ -42,8 +42,8 @@ type lanDriver struct {
 	rename  fakeRename
 }
 
-func (d *lanDriver) Open(ctx context.Context, url string, c router.Credentials) (*router.Router, error) {
-	r, err := d.fakeDriver.Open(ctx, url, c)
+func (d *lanDriver) Open(ctx context.Context, e router.Endpoint, c router.Credentials) (*router.Router, error) {
+	r, err := d.fakeDriver.Open(ctx, e, c)
 	r.Network.LAN, r.Network.LANIPv6 = &d.lan, &d.ipv6
 	r.Network.LANAliases, r.Network.RenameClient = &d.aliases, &d.rename
 	r.WiFi.Stations = router.ListerFunc[router.Station](func(context.Context) ([]router.Station, error) {

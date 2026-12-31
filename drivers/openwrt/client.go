@@ -69,8 +69,12 @@ type client struct {
 	session string
 }
 
-func newClient(baseURL string) (*client, error) {
-	u, err := url.Parse(baseURL)
+func newClient(e router.Endpoint) (*client, error) {
+	u, err := url.Parse(e.URL)
+	if err != nil {
+		return nil, err
+	}
+	t, err := e.Transport()
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +82,7 @@ func newClient(baseURL string) (*client, error) {
 		url:     u.JoinPath(ubusPath).String(),
 		session: anonymous,
 		http: &http.Client{
-			Transport:     http.DefaultTransport.(*http.Transport).Clone(),
+			Transport:     t,
 			Timeout:       requestTimeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},

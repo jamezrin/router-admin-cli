@@ -20,8 +20,8 @@ type systemDriver struct {
 	system router.System
 }
 
-func (d systemDriver) Open(ctx context.Context, base string, c router.Credentials) (*router.Router, error) {
-	r, err := d.fakeDriver.Open(ctx, base, c)
+func (d systemDriver) Open(ctx context.Context, e router.Endpoint, c router.Credentials) (*router.Router, error) {
+	r, err := d.fakeDriver.Open(ctx, e, c)
 	r.System = d.system
 	return r, err
 }

@@ -177,6 +177,29 @@ from the keyring.
 Passwords and keys show as dots unless you add `--show-secrets`. To set one,
 commands ask for it or read it from a file; never write it in the command.
 
+### HTTPS
+
+Routers sign their own certificate, which your system does not trust. For an
+`https://` address, `login` shows its SHA-256 fingerprint and asks whether to trust
+it:
+
+```sh
+router-admin login --host https://192.168.1.1
+```
+
+To be sure that it is your router, compare the fingerprint with the one that the
+router itself has, or that your browser shows over a cable. The answer is saved in
+the config file as `certificate`. From then on only that certificate is accepted,
+whatever name or address it is for, or one that your system trusts.
+
+If the router presents another one, commands stop before sending anything. That is
+normal after a factory reset, but it is also what happens if another device
+imitates your router. `login` shows both fingerprints and asks again.
+
+Without a terminal, `login` needs the one you expect: `--fingerprint <sha256>`.
+There is no option to skip the check, and `--host https://...` alone only works
+with a certificate that your system trusts.
+
 ### Changing port rules
 
 | Command | Does |
@@ -235,9 +258,10 @@ router's DHCP range, or for OpenWrt in its network. MitraStar routers hold up to
 - `lan` shows the network called `lan`.
 - OpenWrt does not let programs log out: it ends their session after five idle
   minutes.
-- With an `https://` address, your system must trust the certificate of the
-  router, and by default it does not. Without it, as in LuCI, the password
-  travels unencrypted.
+- At `http://`, as in LuCI, the password travels unencrypted. With the package
+  `luci-ssl` it also answers at `https://`: see [HTTPS](#https). To get the
+  fingerprint of the certificate that it made, run `sha256sum /etc/uhttpd.crt` on
+  the router.
 
 ### Changing who can reach the router
 
@@ -485,6 +509,8 @@ where nothing tells what it is.
 - `router/drivertest` checks what every driver must do, such as logging out, never
   retrying a password or a write, and noticing ignored writes. Call it from the
   driver's tests with a fake router.
+- `router.Endpoint` decides which certificates to trust. Drivers must connect with
+  its `Transport`.
 
 Drivers must return an error when a page no longer looks as expected, rather
 than empty data. Test them against pages in `testdata/`: get them with `record`,

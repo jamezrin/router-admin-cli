@@ -6,6 +6,8 @@ import (
 	"net"
 	"strings"
 	"testing"
+
+	"github.com/jamezrin/router-admin-cli/router"
 )
 
 func TestPagesWithBadHeaders(t *testing.T) {
@@ -35,7 +37,7 @@ func TestPagesWithBadHeaders(t *testing.T) {
 					conn.Close()
 				}
 			}()
-			c, err := newClient("http://" + l.Addr().String())
+			c, err := newClient(router.Endpoint{URL: "http://" + l.Addr().String()})
 			if err != nil {
 				t.Fatal(err)
 			}

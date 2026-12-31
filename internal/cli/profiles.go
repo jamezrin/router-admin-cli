@@ -32,6 +32,12 @@ type profile struct {
 	// Driver is empty until login detects it, if the file was written by hand.
 	Driver   string `json:"driver,omitempty"`
 	Username string `json:"username,omitempty"`
+	// Certificate is the one that the user trusted at login.
+	Certificate router.Fingerprint `json:"certificate,omitzero"`
+}
+
+func (p profile) endpoint() router.Endpoint {
+	return router.Endpoint{URL: p.Address, Certificate: p.Certificate}
 }
 
 type config struct {
@@ -91,9 +97,12 @@ func (a *app) detect(ctx context.Context, t target) (router.Driver, router.Ident
 		}
 		drivers = drivers[i : i+1]
 	}
-	d, id, err := router.Detect(ctx, drivers, t.Address)
+	d, id, err := router.Detect(ctx, drivers, t.endpoint())
 	if t.Driver != "" && errors.Is(err, router.ErrNotDetected) {
 		err = fmt.Errorf("this is not the %s router saved as %s: %w", t.Driver, t.name, err)
+	}
+	if ce := certificateError(err); ce != nil {
+		err = ce // the same for every driver
 	}
 	if err != nil {
 		return nil, router.Identity{}, fmt.Errorf("%s: %w", t.Address, err)

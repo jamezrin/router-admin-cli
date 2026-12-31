@@ -31,7 +31,7 @@ func (a *app) connect(cmd *cobra.Command, t target, password func(router.Identit
 	// Time spent typing the password does not count.
 	ctx, cancel = context.WithTimeout(cmd.Context(), a.timeout)
 	defer cancel()
-	r, err := d.Open(ctx, t.Address, router.Credentials{Username: t.Username, Password: p})
+	r, err := d.Open(ctx, t.endpoint(), router.Credentials{Username: t.Username, Password: p})
 	if err != nil {
 		return err
 	}

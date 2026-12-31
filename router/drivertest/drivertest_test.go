@@ -37,22 +37,27 @@ var (
 
 func (toy) Name() string { return "toy" }
 
-func (d toy) Detect(ctx context.Context, baseURL string) (router.Identity, error) {
-	c := toySession{d.bug, baseURL}
+func (d toy) Detect(ctx context.Context, e router.Endpoint) (router.Identity, error) {
+	c := toySession{d.bug, e}
 	if d.bug == "logs in to detect" {
 		c.send(ctx, "POST", "/login", nil)
 	}
-	if b, err := c.send(ctx, "GET", "/", nil); d.bug != "detects anything" && (err != nil || string(b) != "Toy") {
+	if b, err := c.send(ctx, "GET", "/", nil); isCertificateError(err) {
+		return router.Identity{}, err
+	} else if d.bug != "detects anything" && (err != nil || string(b) != "Toy") {
 		return router.Identity{}, router.ErrNotDetected
 	}
 	return toyIdentity, nil
 }
 
-func (d toy) Open(ctx context.Context, baseURL string, cr router.Credentials) (*router.Router, error) {
-	c := toySession{d.bug, baseURL}
+func (d toy) Open(ctx context.Context, e router.Endpoint, cr router.Credentials) (*router.Router, error) {
+	c := toySession{d.bug, e}
 	_, err := c.send(ctx, "POST", "/login", []byte(cr.Password))
 	if err != nil && d.bug == "retries the password" {
 		_, err = c.send(ctx, "POST", "/login", []byte(cr.Password))
+	}
+	if isCertificateError(err) {
+		return nil, err
 	}
 	if err != nil {
 		return nil, router.ErrBadPassword
@@ -67,14 +72,30 @@ func (d toy) Open(ctx context.Context, baseURL string, cr router.Credentials) (*
 	}, nil
 }
 
-type toySession struct{ bug, url string }
+func isCertificateError(err error) bool {
+	var ce *router.CertificateError
+	return errors.As(err, &ce)
+}
+
+type toySession struct {
+	bug string
+	at  router.Endpoint
+}
 
 func (c toySession) send(ctx context.Context, method, path string, body []byte) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, method, c.url+path, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, method, c.at.URL+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
-	resp, err := http.DefaultTransport.RoundTrip(req)
+	tr, err := c.at.Transport()
+	if err != nil {
+		return nil, err
+	}
+	tr.DisableKeepAlives = true
+	if c.bug == "trusts anyone" {
+		tr.TLSClientConfig.VerifyConnection = nil
+	}
+	resp, err := tr.RoundTrip(req)
 	if err != nil {
 		return nil, err
 	}
@@ -390,6 +411,7 @@ func TestBugsAreCaught(t *testing.T) {
 		"accepts invalid edits": refused,
 		"ignores the order":     rename,
 		"does not log in again": checkReopen,
+		"trusts anyone":         checkCertificate,
 		"runs again":            func(t testing.TB, s Suite) { checkFailedRun(t, s, toyRestarts, restart{}) },
 		"accepts invalid input": func(t testing.TB, s Suite) {
 			checkRefusedInput(t, s, toyRestarts, RefusedInput[restart]{restart{-1}, "positive"})

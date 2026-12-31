@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -205,7 +206,7 @@ func newFakeRouter(t testing.TB) *fakeRouter {
 }
 
 func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if !strings.HasPrefix(r.Referer(), "http://"+r.Host) {
+	if ref, err := url.Parse(r.Referer()); err != nil || ref.Host != r.Host {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
@@ -282,7 +283,7 @@ func openAt(t *testing.T, f http.Handler) *router.Router {
 	t.Helper()
 	s := httptest.NewServer(f)
 	t.Cleanup(s.Close)
-	r, err := Driver{}.Open(t.Context(), s.URL, router.Credentials{Password: password})
+	r, err := Driver{}.Open(t.Context(), router.Endpoint{URL: s.URL}, router.Credentials{Password: password})
 	if err != nil {
 		t.Fatal(err)
 	}

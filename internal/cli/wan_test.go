@@ -55,8 +55,8 @@ type fakeWAN struct {
 	tunnel     wanFakeSetting[router.Tunnel]
 }
 
-func (f *fakeWAN) Open(ctx context.Context, url string, c router.Credentials) (*router.Router, error) {
-	r, err := f.fakeDriver.Open(ctx, url, c)
+func (f *fakeWAN) Open(ctx context.Context, e router.Endpoint, c router.Credentials) (*router.Router, error) {
+	r, err := f.fakeDriver.Open(ctx, e, c)
 	r.Network.WANConnections = &f.connection
 	r.Network.WANReconnect = &f.reconnect
 	r.Network.DDNS = &f.ddns

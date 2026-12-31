@@ -41,8 +41,12 @@ type client struct {
 	password router.Secret // to log in again
 }
 
-func newClient(baseURL string) (*client, error) {
-	u, err := url.Parse(baseURL)
+func newClient(e router.Endpoint) (*client, error) {
+	u, err := url.Parse(e.URL)
+	if err != nil {
+		return nil, err
+	}
+	t, err := newTransport(e)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +57,7 @@ func newClient(baseURL string) (*client, error) {
 	return &client{
 		base: u,
 		http: &http.Client{
-			Transport: newTransport(),
+			Transport: t,
 			Jar:       jar,
 			Timeout:   20 * time.Second,
 			// A redirect means the session is gone, so report it instead.
@@ -117,10 +121,11 @@ func (c *client) send(ctx context.Context, method, path, contentType string, bod
 }
 
 // interrupted marks an error after which the router may have applied a write,
-// which is any except failing to connect.
+// which is any except failing to connect, or not trusting who answers.
 func interrupted(method string, err error) error {
 	var op *net.OpError
-	if method == http.MethodGet || (errors.As(err, &op) && op.Op == "dial") {
+	var cert *router.CertificateError
+	if method == http.MethodGet || (errors.As(err, &op) && op.Op == "dial") || errors.As(err, &cert) {
 		return err
 	}
 	return fmt.Errorf("%w: %w", router.ErrInterrupted, err)

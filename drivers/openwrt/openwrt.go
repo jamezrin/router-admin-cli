@@ -19,8 +19,8 @@ func (Driver) Name() string { return "openwrt" }
 
 // Detect asks what a visitor who has not logged in may do, which only the
 // session service of OpenWrt answers. The model is not known until logging in.
-func (d Driver) Detect(ctx context.Context, baseURL string) (router.Identity, error) {
-	c, err := newClient(baseURL)
+func (d Driver) Detect(ctx context.Context, e router.Endpoint) (router.Identity, error) {
+	c, err := newClient(e)
 	if err != nil {
 		return router.Identity{}, err
 	}
@@ -41,8 +41,8 @@ func (d Driver) Detect(ctx context.Context, baseURL string) (router.Identity, er
 	return router.Identity{Driver: d.Name(), Vendor: "OpenWrt"}, nil
 }
 
-func (Driver) Open(ctx context.Context, baseURL string, cr router.Credentials) (*router.Router, error) {
-	c, err := newClient(baseURL)
+func (Driver) Open(ctx context.Context, e router.Endpoint, cr router.Credentials) (*router.Router, error) {
+	c, err := newClient(e)
 	if err != nil {
 		return nil, err
 	}

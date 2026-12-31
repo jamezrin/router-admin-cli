@@ -9,14 +9,20 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+
+	"github.com/jamezrin/router-admin-cli/router"
 )
 
 // newTransport returns a transport that understands the pages whose headers the
 // router does not end well: gponPassword.cgi and firewareUpgrade.cgi have no
 // blank line before the HTML, and that of qos_shaper.cgi has a space. Browsers
 // accept them, but net/http does not.
-func newTransport() *http.Transport {
-	t := http.DefaultTransport.(*http.Transport).Clone()
+func newTransport(e router.Endpoint) (*http.Transport, error) {
+	t, err := e.Transport()
+	if err != nil {
+		return nil, err
+	}
+	t.ForceAttemptHTTP2 = false // fixHeaders reads lines of text
 	// Each connection then has a single answer, so only its start needs a fix.
 	t.DisableKeepAlives = true
 	dial := t.DialContext
@@ -26,7 +32,7 @@ func newTransport() *http.Transport {
 	t.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		return fixHeaders((&tls.Dialer{Config: t.TLSClientConfig}).DialContext(ctx, network, addr))
 	}
-	return t
+	return t, nil
 }
 
 func fixHeaders(c net.Conn, err error) (net.Conn, error) {

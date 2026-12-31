@@ -39,19 +39,19 @@ func (Credentials) Format(f fmt.State, _ rune) { fmt.Fprint(f, "{"+redacted+"}")
 // an ISP: the same operator may ship routers with unrelated protocols.
 type Driver interface {
 	Name() string
-	// Detect identifies the router at baseURL without logging in. It returns
+	// Detect identifies the router at e without logging in. It returns
 	// ErrNotDetected if the router belongs to another family.
-	Detect(ctx context.Context, baseURL string) (Identity, error)
+	Detect(ctx context.Context, e Endpoint) (Identity, error)
 	// Open logs in. The caller must Close the returned router.
-	Open(ctx context.Context, baseURL string, c Credentials) (*Router, error)
+	Open(ctx context.Context, e Endpoint, c Credentials) (*Router, error)
 }
 
-// Detect returns the first driver that recognises the router at baseURL. If none
+// Detect returns the first driver that recognises the router at e. If none
 // does, it returns the errors of those that could not tell.
-func Detect(ctx context.Context, drivers []Driver, baseURL string) (Driver, Identity, error) {
+func Detect(ctx context.Context, drivers []Driver, e Endpoint) (Driver, Identity, error) {
 	var failed []error
 	for _, d := range drivers {
-		id, err := d.Detect(ctx, baseURL)
+		id, err := d.Detect(ctx, e)
 		switch {
 		case err == nil:
 			return d, id, nil
