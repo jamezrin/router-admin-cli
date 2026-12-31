@@ -3,6 +3,7 @@ package drivertest
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -16,6 +17,9 @@ import (
 type Edits[T any] struct {
 	// Valid edits succeed.
 	Valid map[string]router.Edit[T]
+	// Unconfirmed are the names of valid edits that the router cannot confirm,
+	// such as one of only a secret that it does not send back.
+	Unconfirmed []string
 	// Stale is an edit of something the router does not have.
 	Stale router.Edit[T]
 	// Refused edits are invalid.
@@ -38,6 +42,29 @@ func RunSetting[T any](t *testing.T, s Suite, value func(*router.Router) router.
 	runEdits(t, s, settingOf(value), e)
 }
 
+// Extension finds what an extension wraps, for the other functions. F is a
+// router.Lister, router.Reader or router.Action.
+func Extension[F any](name string) func(*router.Router) F {
+	return func(r *router.Router) F {
+		for _, x := range r.Extensions {
+			if x.Name == name {
+				return x.Unwrap().(F)
+			}
+		}
+		var none F
+		return none
+	}
+}
+
+// untestedIsFine lets a write be tested against fakes before it was tried on
+// real hardware.
+func untestedIsFine(err error) error {
+	if errors.Is(err, router.ErrUntested) {
+		return nil
+	}
+	return err
+}
+
 // target is a feature that can be changed.
 type target[T any] struct {
 	router.Writer[T]
@@ -50,14 +77,14 @@ type targetFunc[T any] func(*router.Router) (target[T], error)
 func editorOf[T router.Item[T]](list func(*router.Router) router.Lister[T]) targetFunc[T] {
 	return func(r *router.Router) (target[T], error) {
 		ed, err := router.Editable(list(r))
-		return target[T]{ed, func(ctx context.Context, e router.Edit[T]) error { return router.Save(ctx, ed, e) }}, err
+		return target[T]{ed, func(ctx context.Context, e router.Edit[T]) error { return router.Save(ctx, ed, e) }}, untestedIsFine(err)
 	}
 }
 
 func settingOf[T any](value func(*router.Router) router.Reader[T]) targetFunc[T] {
 	return func(r *router.Router) (target[T], error) {
 		set, err := router.Changeable(value(r))
-		return target[T]{set, func(ctx context.Context, e router.Edit[T]) error { return router.SaveSetting(ctx, set, e) }}, err
+		return target[T]{set, func(ctx context.Context, e router.Edit[T]) error { return router.SaveSetting(ctx, set, e) }}, untestedIsFine(err)
 	}
 }
 
@@ -85,7 +112,11 @@ func runEdits[T any](t *testing.T, s Suite, find targetFunc[T], e Edits[T]) {
 	}
 	t.Run("notices ignored writes", func(t *testing.T) {
 		t.Parallel()
-		checkIgnoredWrites(t, s, find, e.Valid)
+		noticed := maps.Clone(e.Valid)
+		for _, name := range e.Unconfirmed {
+			delete(noticed, name)
+		}
+		checkIgnoredWrites(t, s, find, noticed)
 	})
 }
 

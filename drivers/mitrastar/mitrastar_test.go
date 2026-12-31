@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -29,13 +30,13 @@ func fixture(t testing.TB, name string) string {
 // saved returns a router that reads anonymised pages. Entries in replace
 // override a page by name.
 func saved(t *testing.T, replace map[string]string) *router.Router {
-	return newRouter(func(_ context.Context, path string) (string, error) {
+	return newRouter(device{profile: gpt2742gx4x5v6, fetch: func(_ context.Context, path string) (string, error) {
 		name := strings.TrimPrefix(path, "/cgi-bin/")
 		if s, ok := replace[name]; ok {
 			return s, nil
 		}
 		return fixture(t, name+".html"), nil
-	}, nil, nil)
+	}}, nil)
 }
 
 func ip(s string) netip.Addr { return netip.MustParseAddr(s) }
@@ -69,7 +70,7 @@ func TestStatus(t *testing.T) {
 	s := get(t, saved(t, nil).System.Status)
 	cpu, mem := 8, 69
 	equal(t, s, router.Status{
-		Model: "GPT-2742GX4X5v6", Firmware: "GL_test_firmware", Serial: "SERIAL123", MAC: "02:00:00:00:00:01",
+		Model: "GPT-2742GX4X5v6", Firmware: "GL_g2.5_100XNT0b23", Serial: "SERIAL123", MAC: "02:00:00:00:00:01",
 		UptimeSeconds: 8*86400 + 13*3600 + 29*60, CPUPercent: &cpu, MemoryPercent: &mem,
 		Optical: &router.Optical{RxPowerDBm: -18.24, TxPowerDBm: 2.31, TemperatureC: 48.5, VoltageV: 3.29,
 			UptimeSeconds: 8*86400 + 13*3600 + 27*60 + 42},
@@ -110,23 +111,23 @@ func TestNetwork(t *testing.T) {
 func TestWiFi(t *testing.T) {
 	r := saved(t, nil)
 	equal(t, list(t, r.WiFi.Radios), []router.Radio{
-		{Band: router.Band24, Enabled: true, Channel: 11, Mode: "11axng", MAC: "02:00:00:00:00:02"},
-		{Band: router.Band5, Enabled: true, Channel: 100, MAC: "02:00:00:00:00:03"},
+		{Name: "wlan", Band: router.Band24, Enabled: true, Channel: 11, Mode: "11axng", MAC: "02:00:00:00:00:02"},
+		{Name: "wlan5", Band: router.Band5, Enabled: true, Channel: 100, MAC: "02:00:00:00:00:03"},
 	})
 	equal(t, list(t, r.WiFi.Networks), []router.WiFiNetwork{
-		{SSID: "HomeNet", Band: router.Band24, Enabled: true, Security: "WPA2PSK"},
-		{SSID: "Guest1", Band: router.Band24, Security: "WPA2PSK"},
-		{SSID: "Guest2", Band: router.Band24, Security: "WPA2PSK"},
-		{SSID: "HomeNet", Band: router.Band5, Enabled: true, Security: "WPA2PSK"},
-		{SSID: "Guest1", Band: router.Band5, Enabled: true, Security: "WPA2PSK"},
-		{SSID: "Guest2", Band: router.Band5, Security: "WPA2PSK"},
+		{ID: "wlan-0", SSID: "HomeNet", Radio: "wlan", Band: router.Band24, Enabled: true, Security: "WPA2PSK"},
+		{ID: "wlan-1", SSID: "Guest1", Radio: "wlan", Band: router.Band24, Security: "WPA2PSK"},
+		{ID: "wlan-2", SSID: "Guest2", Radio: "wlan", Band: router.Band24, Security: "WPA2PSK"},
+		{ID: "wlan5-0", SSID: "HomeNet", Radio: "wlan5", Band: router.Band5, Enabled: true, Security: "WPA2PSK"},
+		{ID: "wlan5-1", SSID: "Guest1", Radio: "wlan5", Band: router.Band5, Enabled: true, Security: "WPA2PSK"},
+		{ID: "wlan5-2", SSID: "Guest2", Radio: "wlan5", Band: router.Band5, Security: "WPA2PSK"},
 	})
 	stations := list(t, r.WiFi.Stations)
 	if len(stations) != 4 {
 		t.Fatalf("got %d stations, want 4", len(stations))
 	}
-	equal(t, stations[0], router.Station{MAC: "02:00:00:00:00:21", IP: ip("192.168.1.151"), SSID: "HomeNet", Band: router.Band24, RateMbps: 72, RSSIDBm: -51})
-	equal(t, stations[3], router.Station{MAC: "02:00:00:00:00:21", IP: ip("192.168.1.151"), SSID: "HomeNet", Band: router.Band5, RateMbps: 433, RSSIDBm: -51})
+	equal(t, stations[0], router.Station{MAC: "02:00:00:00:00:21", IP: ip("192.168.1.151"), SSID: "HomeNet", Radio: "wlan", Band: router.Band24, RateMbps: 72, RSSIDBm: -51})
+	equal(t, stations[3], router.Station{MAC: "02:00:00:00:00:21", IP: ip("192.168.1.151"), SSID: "HomeNet", Radio: "wlan5", Band: router.Band5, RateMbps: 433, RSSIDBm: -51})
 }
 
 // Data from several pages must not lose the part of a page that changed alone.
@@ -156,16 +157,21 @@ func readNetworks(ctx context.Context, r *router.Router) error {
 
 // fakeRouter imitates the login protocol and serves the saved pages.
 type fakeRouter struct {
-	t       testing.TB
-	expired bool
-	rules   *fakeRules
-	leases  *fakeLeases
+	t        testing.TB
+	password string
+	replace  *strings.Replacer // changes the saved pages
+	attempts int               // to log in
+	expired  bool
+	session  int // the number of the last one, or 0 if it ended
+	logins   int
+	rules    *fakeRules
+	leases   *fakeLeases
 }
 
 const password = "s3cret"
 
 func newFakeRouter(t testing.TB) *fakeRouter {
-	return &fakeRouter{t: t, rules: newFakeRules(), leases: newFakeLeases()}
+	return &fakeRouter{t: t, password: password, replace: strings.NewReplacer(), rules: newFakeRules(), leases: newFakeLeases()}
 }
 
 func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -176,14 +182,17 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ck, _ := r.Cookie(sessionCookie)
 	switch {
 	case kind(r) == drivertest.Login:
-		if r.FormValue("syspasswd") != fmt.Sprintf("%x", md5.Sum([]byte(password+":4044247a"))) {
+		f.attempts++
+		if r.FormValue("syspasswd") != fmt.Sprintf("%x", md5.Sum([]byte(f.password+":4044247a"))) {
 			fmt.Fprint(w, `window.parent.location.href="/cgi-bin/logIn_mhs_pw_error.cgi";`)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "abc", Path: "/"})
+		f.logins++
+		f.session = f.logins
+		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: strconv.Itoa(f.session), Path: "/"})
 	case r.URL.Path == loginPath:
-		fmt.Fprint(w, fixture(f.t, "login.html"))
-	case ck == nil || f.expired:
+		f.replace.WriteString(w, fixture(f.t, "login.html"))
+	case ck == nil || f.expired || ck.Value != strconv.Itoa(f.session):
 		http.Redirect(w, r, "/cgi-bin/logIn_mhs.cgi", http.StatusFound)
 	case r.URL.Path == logoutPath:
 	case r.URL.Path == "/cgi-bin/"+forwardsPage:
@@ -191,7 +200,7 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case f.leases.serves(r.URL.Path):
 		f.leases.serve(w, r)
 	default:
-		fmt.Fprint(w, fixture(f.t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
+		f.replace.WriteString(w, fixture(f.t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
 	}
 }
 
@@ -228,6 +237,7 @@ var suite = drivertest.Suite{
 			Handler:      f,
 			Kind:         kind,
 			Expire:       func() { f.expired = true },
+			EndSession:   func() { f.session = 0 },
 			IgnoreWrites: func() { f.rules.ignore, f.leases.ignore = true, true },
 		}
 	},

@@ -172,6 +172,7 @@ func TestLeaseEditor(t *testing.T) {
 		Stale: leaseEdit{Before: lease(nas, func(l *router.StaticLease) { l.IP = ip("192.168.1.60") })},
 		Refused: map[string]drivertest.Refusal[router.StaticLease]{
 			"empty":            {Edit: leaseEdit{}, Want: "empty edit"},
+			"name":             {Edit: add(func(l *router.StaticLease) { l.Name = "x" }), Want: "no name"},
 			"bad mac":          {Edit: add(func(l *router.StaticLease) { l.MAC = "nope" }), Want: "not a MAC"},
 			"long mac":         {Edit: add(func(l *router.StaticLease) { l.MAC = "02:00:00:00:00:00:00:01" }), Want: "not a MAC"},
 			"multicast mac":    {Edit: add(func(l *router.StaticLease) { l.MAC = "01:00:5e:00:00:01" }), Want: "single device"},
@@ -187,7 +188,7 @@ func TestLeaseEditor(t *testing.T) {
 
 func TestFullLeaseTable(t *testing.T) {
 	f := &fakeLeases{}
-	for i := range maxLeases {
+	for i := range gpt2742gx4x5v6.maxLeases {
 		f.rows = append(f.rows, router.StaticLease{MAC: fmt.Sprintf("02:00:00:00:01:%02x", i), IP: ip(fmt.Sprintf("192.168.1.%d", 60+i))})
 	}
 	ed := leaseEditorOf(t, f)
@@ -196,7 +197,7 @@ func TestFullLeaseTable(t *testing.T) {
 		t.Errorf("got %v after %d writes", err, len(f.forms))
 	}
 	// A full table can still be edited.
-	last := list(t, ed)[maxLeases-1]
+	last := list(t, ed)[gpt2742gx4x5v6.maxLeases-1]
 	if err := router.Save(t.Context(), ed, leaseEdit{Before: &last, After: lease(last, func(l *router.StaticLease) { l.Enabled = true })}); err != nil {
 		t.Error(err)
 	}

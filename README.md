@@ -28,8 +28,10 @@ Done. The router confirms the change.
 |---|---|---|
 | MitraStar GPT-2742GX4X5 v6 | Movistar Router Smart WiFi 6 Go | `GL_g2.5_100XNT0b23` |
 
-Other MitraStar HGU models may be detected, but are untested and therefore
-read-only.
+Other MitraStar HGU models may be detected, but are untested. They can
+be read, and changed only with `--allow-untested`. The same goes for features
+that were not tried yet, and for other firmware versions: `features` tells what
+your router can do.
 
 ## Install
 
@@ -81,6 +83,8 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `clients`, `leases` | Devices on the network; static DHCP leases |
 | `traffic` | Bytes per interface |
 | `ports` | Port forwarding rules |
+| `features` | What this program can do with your router; the limits too with `--json` |
+| `extra` | Features that only some routers have |
 | `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, never the keys |
 
 Add `--json` for scripts:
@@ -92,6 +96,9 @@ router-admin wifi stations --json | jq '.[] | select(.rssi_dbm < -70)'
 The router is `192.168.1.1` unless you set `--host` or `ROUTER_HOST`. The
 password comes from `--password-file`, `ROUTER_PASSWORD` or a prompt. A rejected
 password is never retried.
+
+Passwords and keys show as dots unless you add `--show-secrets`. To set one,
+commands ask for it or read it from a file; never write it in the command.
 
 ### Changing port rules
 
@@ -118,6 +125,21 @@ A lease is given by MAC address, IP address or id. The address must be in the
 router's DHCP range. MitraStar routers hold up to 8 leases, and may come with the
 switch off, in which case `leases` says so.
 
+### Extra features
+
+Some features belong to one family of routers. `extra` lists those of yours, and
+works in the same way for all of them:
+
+```sh
+router-admin extra fields <name>                 # what it has
+router-admin extra show <name>
+router-admin extra set <name> field=value        # a setting
+router-admin extra add <name> field=value ...    # a list, and also edit and rm
+router-admin extra run <name> field=value        # an action
+```
+
+For a secret, write only its name to be asked for it, or `name=@file`.
+
 ### How changes are made
 
 Each command shows the change and asks first; use `--dry-run` to only check it,
@@ -126,15 +148,19 @@ or `--yes` to skip the question in scripts.
 After writing, the settings are read back to confirm the change, and that no
 other rule or lease of the list was affected. Writes are never retried.
 
+Some changes restart the router or its network, or move it to another address.
+The program then waits, logs in again and checks the result. If a change may
+lock you out, `--yes` also needs `--allow-disconnect`.
+
 ## Adding a router
 
 - `router/` defines the features and data types, with no knowledge of any model.
 - `drivers/<family>/` implements them for routers that share a protocol. Leave a
   feature nil if the router lacks it. A family is not an ISP: Movistar's Askey
   and MitraStar routers have nothing in common.
-- Lists that can be changed implement `router.Editor`, and single values
-  `router.Setting`. Leave a model read-only
-  until its writes were tried on real hardware.
+- [Adding a feature](docs/adding-a-feature.md) explains where a feature belongs
+  and what to write. Mark writes as untested until they were tried on real
+  hardware.
 - `cmd/router-admin` lists the drivers.
 - `router/drivertest` checks what every driver must do, such as logging out, never
   retrying a password or a write, and noticing ignored writes. Call it from the

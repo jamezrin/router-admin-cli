@@ -16,12 +16,31 @@ import (
 )
 
 // writeFlags are shared by every command that changes the router.
-type writeFlags struct{ dryRun, yes bool }
+type writeFlags struct{ dryRun, yes, allowDisconnect, allowUntested bool }
 
 func (w *writeFlags) register(cmd *cobra.Command) *cobra.Command {
 	cmd.Flags().BoolVar(&w.dryRun, "dry-run", false, "check and show the change without making it")
 	cmd.Flags().BoolVarP(&w.yes, "yes", "y", false, "do not ask for confirmation")
+	cmd.Flags().BoolVar(&w.allowDisconnect, "allow-disconnect", false, "with --yes, also accept changes that may lock you out")
+	w.registerUntested(cmd)
 	return cmd
+}
+
+func (w *writeFlags) registerUntested(cmd *cobra.Command) {
+	cmd.Flags().BoolVar(&w.allowUntested, "allow-untested", false, "accept changes never tried on this model and firmware")
+}
+
+// accept turns ErrUntested into a warning if the user accepts the risk. A dry
+// run has none.
+func (w writeFlags) accept(cmd *cobra.Command, err error) error {
+	if !errors.Is(err, router.ErrUntested) {
+		return err
+	}
+	if !w.allowUntested && !w.dryRun {
+		return fmt.Errorf("%w; try --dry-run first, and --allow-untested to accept the risk", err)
+	}
+	fmt.Fprintln(cmd.ErrOrStderr(), "Warning: this was never tried on this model and firmware.")
+	return nil
 }
 
 // kind tells the generic write commands how to handle one type of item.
@@ -115,7 +134,7 @@ func toggleCmds[T router.Item[T]](a *app, k kind[T], arg string, set func(v *T, 
 func editItems[T router.Item[T]](a *app, cmd *cobra.Command, w writeFlags, k kind[T], plan func([]T) (router.Edit[T], error)) error {
 	return a.writeSession(cmd, w, func(ctx context.Context, r *router.Router) error {
 		ed, err := router.Editable(k.pick(r))
-		if err != nil {
+		if err := w.accept(cmd, err); err != nil {
 			return err
 		}
 		items, err := ed.List(ctx)
@@ -126,8 +145,11 @@ func editItems[T router.Item[T]](a *app, cmd *cobra.Command, w writeFlags, k kin
 		if err != nil {
 			return err
 		}
-		same := e.Before != nil && e.After != nil && *e.Before == *e.After
-		if err := change(ctx, a, cmd, w, ed, e, same, k.describe, func(ctx context.Context) error { return router.Save(ctx, ed, e) }); err != nil {
+		c, err := router.Plan(ctx, ed, e)
+		if err != nil {
+			return err
+		}
+		if err := a.make(ctx, cmd, w, c, func(v any) string { return k.describe(v.(T)) }); err != nil {
 			return err
 		}
 		if k.after != nil && e.After != nil {
@@ -137,48 +159,92 @@ func editItems[T router.Item[T]](a *app, cmd *cobra.Command, w writeFlags, k kin
 	})
 }
 
+// editSetting plans, shows, confirms and saves a change to a setting. Its set
+// changes a copy of the current value.
+func editSetting[T any](a *app, cmd *cobra.Command, w writeFlags, pick func(*router.Router) router.Reader[T], describe func(T) string, set func(*T) error) error {
+	return a.writeSession(cmd, w, func(ctx context.Context, r *router.Router) error {
+		s, err := router.Changeable(pick(r))
+		if err := w.accept(cmd, err); err != nil {
+			return err
+		}
+		before, err := s.Get(ctx)
+		if err != nil {
+			return err
+		}
+		after := before
+		if err := set(&after); err != nil {
+			return err
+		}
+		c, err := router.PlanSetting(ctx, s, router.Edit[T]{Before: &before, After: &after})
+		if err != nil {
+			return err
+		}
+		return a.make(ctx, cmd, w, c, func(v any) string { return describe(v.(T)) })
+	})
+}
+
 // writeSession is session for commands that change the router. It fails early
 // if nobody can confirm the change.
 func (a *app) writeSession(cmd *cobra.Command, w writeFlags, f func(context.Context, *router.Router) error) error {
-	if !w.dryRun && !w.yes && !term.IsTerminal(int(os.Stdin.Fd())) {
-		return errors.New("refusing to change the router without confirmation: use --yes or --dry-run")
+	if !w.dryRun && !w.yes && !interactive() {
+		return errNoConfirmation
 	}
 	return a.session(cmd, f)
 }
 
-// editResult is the JSON output of commands that change the router.
-type editResult[T any] struct {
-	router.Edit[T]
-	Applied bool `json:"applied"`
+var errNoConfirmation = errors.New("refusing to change the router without confirmation: use --yes or --dry-run")
+
+func interactive() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
+
+// changeResult is the JSON output of commands that change the router.
+type changeResult struct {
+	Before  any           `json:"before"`
+	After   any           `json:"after"`
+	Applied bool          `json:"applied"`
+	Impact  router.Impact `json:"impact,omitzero"`
 }
 
-// change checks, shows, confirms and saves e.
-func change[T any](ctx context.Context, a *app, cmd *cobra.Command, w writeFlags, wr router.Writer[T], e router.Edit[T], same bool, describe func(T) string, save func(context.Context) error) error {
+// make shows, confirms and makes a change. Every command that changes the
+// router ends here.
+func (a *app) make(ctx context.Context, cmd *cobra.Command, w writeFlags, c router.Change, describe func(any) string) error {
 	msg := cmd.ErrOrStderr()
 	result := func(applied bool) error {
 		if !a.json {
 			return nil
 		}
-		return a.print(cmd.OutOrStdout(), editResult[T]{e, applied}, nil)
+		return a.print(cmd.OutOrStdout(), changeResult{c.Before, c.After, applied, c.Impact}, nil)
 	}
-	if same {
+	if c.Unchanged {
 		fmt.Fprintln(msg, "Nothing to change.")
 		return result(false)
 	}
-	if err := wr.Check(ctx, e); err != nil {
-		return err
+	if c.Before != nil {
+		fmt.Fprintln(msg, "-", printable(describe(c.Before)))
 	}
-	if e.Before != nil {
-		fmt.Fprintln(msg, "-", printable(describe(*e.Before)))
+	if c.After != nil {
+		fmt.Fprintln(msg, "+", printable(describe(c.After)))
 	}
-	if e.After != nil {
-		fmt.Fprintln(msg, "+", printable(describe(*e.After)))
+	for _, name := range c.Secrets {
+		fmt.Fprintf(msg, "* %s changed\n", name)
 	}
-	if w.dryRun {
+	if c.Impact.Warning != "" {
+		fmt.Fprintf(msg, "Warning: %s.\n", printable(c.Impact.Warning))
+	}
+	if c.Impact.Lockout {
+		fmt.Fprintln(msg, "Warning: this may lock you out of the router.")
+	}
+	if c.Impact.Reverts {
+		fmt.Fprintln(msg, "The router will undo it by itself if it does not work.")
+	}
+	switch {
+	case w.dryRun:
 		fmt.Fprintln(msg, "Dry run: nothing was changed.")
 		return result(false)
-	}
-	if !w.yes {
+	case w.yes && c.Impact.Lockout && !c.Impact.Reverts && !w.allowDisconnect:
+		return errors.New("refusing a change that may lock you out: add --allow-disconnect to --yes")
+	case !w.yes && !interactive():
+		return errNoConfirmation
+	case !w.yes:
 		if err := confirm(cmd.Context(), msg, cmd.InOrStdin()); err != nil {
 			return err
 		}
@@ -186,10 +252,22 @@ func change[T any](ctx context.Context, a *app, cmd *cobra.Command, w writeFlags
 	// Time spent at the prompt does not count.
 	ctx, cancel := context.WithTimeout(cmd.Context(), a.timeout)
 	defer cancel()
-	if err := save(ctx); err != nil {
+	back := c.Impact.Reconnect
+	if back != nil {
+		fmt.Fprintln(msg, "Making the change and waiting for the router. This can take some minutes.")
+	}
+	err := c.Do(ctx)
+	if back != nil && back.Address.IsValid() && (err == nil || errors.Is(err, router.ErrDisconnected)) {
+		fmt.Fprintf(msg, "Note: from now on, use --host %s\n", back.Address)
+	}
+	if err != nil {
 		return err
 	}
-	fmt.Fprintln(msg, "Done. The router confirms the change.")
+	if c.Verified {
+		fmt.Fprintln(msg, "Done. The router confirms the change.")
+	} else {
+		fmt.Fprintln(msg, "Done.")
+	}
 	return result(true)
 }
 

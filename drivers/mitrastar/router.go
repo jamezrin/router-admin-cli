@@ -1,0 +1,87 @@
+package mitrastar
+
+import (
+	"context"
+	"io"
+	"net/netip"
+	"net/url"
+	"slices"
+
+	"github.com/jamezrin/router-admin-cli/router"
+)
+
+// fetchFunc returns the page at a path. Tests replace it with saved pages.
+type fetchFunc func(ctx context.Context, path string) (string, error)
+
+// postFunc submits a form to a path.
+type postFunc func(ctx context.Context, path string, form url.Values) error
+
+// newRouter lists the features. They take one sorted line each, so that those
+// added in parallel rarely conflict. The name given to writer is the tag of the
+// feature in router.Router.
+func newRouter(d device, closer io.Closer) *router.Router {
+	r := &router.Router{Closer: closer}
+	r.NAT.Forwards = forwardEditor{d.writer("ports")}
+	r.Network.Clients = router.ListerFunc[router.Client](d.clients)
+	r.Network.LAN = router.ReaderFunc[router.LAN](d.lan)
+	r.Network.Leases = leaseEditor{d.writer("leases")}
+	r.Network.StaticDHCP = staticDHCPSwitch{d.writer("leases switch")}
+	r.Network.Traffic = router.ListerFunc[router.Traffic](d.traffic)
+	r.Network.WAN = router.ListerFunc[router.WAN](d.wan)
+	r.System.Status = router.ReaderFunc[router.Status](d.status)
+	r.WiFi.Networks = router.ListerFunc[router.WiFiNetwork](d.networks)
+	r.WiFi.Radios = router.ListerFunc[router.Radio](d.radios)
+	r.WiFi.Stations = router.ListerFunc[router.Station](d.stations)
+	for _, x := range d.extensions() {
+		if slices.Contains(d.profile.extensions, x.Name) {
+			r.Extensions = append(r.Extensions, x)
+		}
+	}
+	return r
+}
+
+// extensions lists the features that only MitraStar routers have, sorted, one
+// per line. The profile of a model says which ones it has. For example:
+//
+//	router.ExtendSetting("gpon-password", "Password of the fibre network", gponPassword{d.writer("extra gpon-password")}),
+func (d device) extensions() []router.Extension {
+	return []router.Extension{}
+}
+
+// device reads the pages of a router. Features are methods of device or, if
+// they write, types that embed a writer.
+type device struct {
+	fetch    fetchFunc
+	post     postFunc
+	session  router.Reopener
+	profile  profile
+	firmware string
+}
+
+// writer is embedded by the features that write. It gives them the methods that
+// do not depend on the feature.
+type writer struct {
+	device
+	tested bool
+}
+
+func (d device) writer(feature string) writer {
+	return writer{d, slices.Contains(d.profile.tested[d.firmware], feature)}
+}
+
+// Tested implements router.Tester.
+func (w writer) Tested() bool { return w.tested }
+
+// Reopen implements router.Reopener.
+func (w writer) Reopen(ctx context.Context, addr netip.Addr) error {
+	return w.session.Reopen(ctx, addr)
+}
+
+func (d device) page(ctx context.Context, name string) (*page, error) {
+	path := "/cgi-bin/" + name
+	s, err := d.fetch(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	return parsePage(name, s)
+}

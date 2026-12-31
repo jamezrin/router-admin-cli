@@ -17,7 +17,6 @@ const (
 	leasesPage     = "staticDHCP.cgi"
 	leaseListPage  = "dhcp_static_list.cgi"
 	leaseAddDialog = "staticDHCP_add.cgi?addFlag=1"
-	maxLeases      = 8
 )
 
 func (d device) leases(ctx context.Context) ([]router.StaticLease, error) {
@@ -45,9 +44,10 @@ func (d device) leases(ctx context.Context) ([]router.StaticLease, error) {
 }
 
 // leaseEditor implements router.Editor.
-type leaseEditor struct {
-	device
-	post postFunc
+type leaseEditor struct{ writer }
+
+func (l leaseEditor) Limits(context.Context) (any, error) {
+	return router.ListLimits{MaxItems: l.profile.maxLeases}, nil
 }
 
 func (l leaseEditor) List(ctx context.Context) ([]router.StaticLease, error) { return l.leases(ctx) }
@@ -93,7 +93,7 @@ func (l leaseEditor) prepare(ctx context.Context, e router.Edit[router.StaticLea
 	if err != nil {
 		return nil, err
 	}
-	if err := checkLease(p, leases, e); err != nil {
+	if err := checkLease(p, leases, e, l.profile.maxLeases); err != nil {
 		return nil, err
 	}
 	form := url.Values{
@@ -115,7 +115,7 @@ func (l leaseEditor) prepare(ctx context.Context, e router.Edit[router.StaticLea
 	return form, p.err
 }
 
-func checkLease(p *page, leases []router.StaticLease, e router.Edit[router.StaticLease]) error {
+func checkLease(p *page, leases []router.StaticLease, e router.Edit[router.StaticLease], max int) error {
 	a := *e.After
 	hw, err := net.ParseMAC(a.MAC)
 	if err != nil || len(hw) != 6 || hw.String() != a.MAC {
@@ -124,8 +124,11 @@ func checkLease(p *page, leases []router.StaticLease, e router.Edit[router.Stati
 	if hw[0]&1 != 0 || hw.String() == "00:00:00:00:00:00" {
 		return fmt.Errorf("%s does not identify a single device", a.MAC)
 	}
-	if e.Before == nil && len(leases) >= maxLeases {
-		return fmt.Errorf("the router already has %d static leases, its maximum", maxLeases)
+	if a.Name != "" {
+		return errors.New("leases have no name on this router")
+	}
+	if e.Before == nil && len(leases) >= max {
+		return fmt.Errorf("the router already has %d static leases, its maximum", max)
 	}
 	gateway := p.addr("uiViewIPAddr", p.input("uiViewIPAddr"))
 	first := p.addr("tmpStartIp", p.input("tmpStartIp"))
@@ -162,10 +165,7 @@ func (d device) staticDHCP(ctx context.Context) (router.StaticDHCP, error) {
 }
 
 // staticDHCPSwitch implements router.Setting.
-type staticDHCPSwitch struct {
-	device
-	post postFunc
-}
+type staticDHCPSwitch struct{ writer }
 
 func (s staticDHCPSwitch) Get(ctx context.Context) (router.StaticDHCP, error) {
 	return s.staticDHCP(ctx)

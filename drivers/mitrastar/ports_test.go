@@ -44,7 +44,7 @@ func TestForwards(t *testing.T) {
 
 // fakeRules stores port rules like the router, one per slot.
 type fakeRules struct {
-	slots  [forwardSlots]string
+	slots  [80]string
 	upnp   string
 	ignore bool   // accept writes without applying them
 	onPost func() // runs before a write is handled
@@ -169,6 +169,7 @@ func TestForwardEditor(t *testing.T) {
 			"broadcast target":   {Edit: add(func(r *router.PortForward) { r.Target = ip("192.168.1.255") }), Want: "not a valid target"},
 			"ipv6 target":        {Edit: add(func(r *router.PortForward) { r.Target = ip("fe80::1") }), Want: "IPv4"},
 			"range sizes differ": {Edit: add(func(r *router.PortForward) { r.Internal = ports(1, 1) }), Want: "same size"},
+			"restriction":        {Edit: add(func(r *router.PortForward) { r.Restriction = "x" }), Want: "cannot restrict"},
 			"port zero":          {Edit: add(func(r *router.PortForward) { r.External = ports(0, 1) }), Want: "invalid port"},
 			"clash on replace":   {Edit: edit{Before: &web, After: with(web, func(r *router.PortForward) { r.Protocol, r.External = router.UDP, ports(7005, 7005) })}, Want: `used by rule "game"`},
 		}})

@@ -17,13 +17,29 @@ var portKind = kind[router.PortForward]{
 	pick: func(r *router.Router) router.Lister[router.PortForward] { return r.NAT.Forwards },
 	keys: func(r router.PortForward) []string { return []string{r.ID, r.Name} },
 	describe: func(r router.PortForward) string {
-		return fmt.Sprintf("%s: %s %s -> %s port %s, %s", r.Name, r.Protocol, r.External, r.Target, r.Internal, enabledText(r.Enabled))
+		text := fmt.Sprintf("%s: %s %s -> %s port %s, %s", r.Name, r.Protocol, r.External, r.Target, r.Internal, enabledText(r.Enabled))
+		if r.Restriction != "" {
+			text += ", " + r.Restriction
+		}
+		return text
 	},
 }
 
-func (a *app) portCmds() []*cobra.Command {
-	cmds := []*cobra.Command{a.portAddCmd(), a.portEditCmd(), removeCmd(a, portKind, "name or id")}
-	return append(cmds, toggleCmds(a, portKind, "name or id", func(r *router.PortForward, on bool) { r.Enabled = on })...)
+func (a *app) portsCmd() *cobra.Command {
+	cmd := listCmd(a, "ports", "List and change port forwarding rules", portKind.pick, forwardTable)
+	cmd.AddCommand(a.portAddCmd(), a.portEditCmd(), removeCmd(a, portKind, "name or id"))
+	cmd.AddCommand(toggleCmds(a, portKind, "name or id", func(r *router.PortForward, on bool) { r.Enabled = on })...)
+	return cmd
+}
+
+func forwardTable(v []router.PortForward) [][]string {
+	rows := [][]string{{"ID", "NAME", "PROTOCOL", "EXTERNAL", "TARGET", "INTERNAL", "ENABLED"}}
+	restrictions := make([]string, len(v))
+	for i, f := range v {
+		restrictions[i] = f.Restriction
+		rows = append(rows, []string{f.ID, f.Name, string(f.Protocol), f.External.String(), addr(f.Target), f.Internal.String(), yesNo(f.Enabled)})
+	}
+	return withColumn(rows, "RESTRICTION", restrictions)
 }
 
 // ruleFlags describe a rule on the command line.

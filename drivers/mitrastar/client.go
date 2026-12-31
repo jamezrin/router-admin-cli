@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
@@ -34,8 +36,9 @@ var (
 
 // client speaks the router's HTTP protocol.
 type client struct {
-	base *url.URL
-	http *http.Client
+	base     *url.URL
+	http     *http.Client
+	password router.Secret // to log in again
 }
 
 func newClient(baseURL string) (*client, error) {
@@ -78,12 +81,12 @@ func (c *client) do(ctx context.Context, method, path string, form url.Values) (
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return "", err
+		return "", interrupted(method, err)
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxPageSize))
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", path, err)
+		return "", interrupted(method, fmt.Errorf("%s: %w", path, err))
 	}
 	switch {
 	case resp.StatusCode >= 300 && resp.StatusCode < 400:
@@ -92,6 +95,16 @@ func (c *client) do(ctx context.Context, method, path string, form url.Values) (
 		return "", fmt.Errorf("%w: %s: %s", errStatus, path, resp.Status)
 	}
 	return toUTF8(b), nil
+}
+
+// interrupted marks an error after which the router may have applied a write,
+// which is any except failing to connect.
+func interrupted(method string, err error) error {
+	var op *net.OpError
+	if method == http.MethodGet || (errors.As(err, &op) && op.Op == "dial") {
+		return err
+	}
+	return fmt.Errorf("%w: %w", router.ErrInterrupted, err)
 }
 
 func (c *client) get(ctx context.Context, path string) (string, error) {
@@ -106,6 +119,7 @@ func (c *client) post(ctx context.Context, path string, form url.Values) error {
 // login never retries, so a wrong password costs exactly one attempt. It
 // returns the login page, which identifies the model.
 func (c *client) login(ctx context.Context, password string) (string, error) {
+	c.password = router.NewSecret(password)
 	loginPage, err := c.get(ctx, loginPath)
 	if err != nil {
 		return "", err
@@ -138,10 +152,39 @@ func (c *client) login(ctx context.Context, password string) (string, error) {
 	return "", errors.New("the router did not start a session; is someone else logged in?")
 }
 
+// Reopen logs in again, at addr if it is valid. Every feature shares the
+// client, so they all work again.
+func (c *client) Reopen(ctx context.Context, addr netip.Addr) error {
+	if addr.IsValid() {
+		moved := *c.base
+		moved.Host = addr.String()
+		if addr.Is6() {
+			moved.Host = "[" + moved.Host + "]"
+		}
+		if port := c.base.Port(); port != "" {
+			moved.Host += ":" + port
+		}
+		c.base = &moved
+	} else {
+		// The router allows few sessions, and the last one may still be open.
+		_ = c.logout(ctx)
+	}
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		return err
+	}
+	c.http.Jar = jar
+	password, _ := c.password.Reveal()
+	_, err = c.login(ctx, password)
+	return err
+}
+
 // Close logs out. It has its own deadline so that it still runs when the
 // command's context was cancelled, instead of leaving the session open.
-func (c *client) Close() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+func (c *client) Close() error { return c.logout(context.Background()) }
+
+func (c *client) logout(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	_, err := c.get(ctx, logoutPath)
 	if errors.Is(err, errExpired) {
