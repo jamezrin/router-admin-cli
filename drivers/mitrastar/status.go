@@ -46,22 +46,23 @@ func (d device) status(ctx context.Context) (router.Status, error) {
 	if n := d.profile.ethernetPorts; n != 0 && len(s.Ports) != n {
 		p.fail("found %d Ethernet ports instead of %d", len(s.Ports), n)
 	}
-	ponUptime := p.optional("MLG_Home_PonUp_Value")
-	if p.err != nil {
-		return router.Status{}, p.err
+	if up := p.optional("MLG_Home_PonUp_Value"); up != "" {
+		s.FibreUptimeSeconds = new(parseUptime(up))
 	}
+	return s, p.err
+}
 
-	// Only the operator's page reports optical levels.
-	op, err := d.page(ctx, "deviceinfo.cgi")
+// fibre reads the only page with the optical levels, which is a slow one.
+func (d device) fibre(ctx context.Context) (router.Fibre, error) {
+	p, err := d.page(ctx, "deviceinfo.cgi")
 	if err != nil {
-		return router.Status{}, err
+		return router.Fibre{}, err
 	}
-	s.Optical = &router.Optical{
-		RxPowerDBm:    op.floatVar("opticalRX"),
-		TxPowerDBm:    op.floatVar("opticalTX"),
-		TemperatureC:  op.floatVar("opticaltemperature"),
-		VoltageV:      op.floatVar("opticalvoltage"),
-		UptimeSeconds: parseUptime(ponUptime),
+	f := router.Fibre{
+		RxPowerDBm:   p.floatVar("opticalRX"),
+		TxPowerDBm:   p.floatVar("opticalTX"),
+		TemperatureC: p.floatVar("opticaltemperature"),
+		VoltageV:     p.floatVar("opticalvoltage"),
 	}
-	return s, op.err
+	return f, p.err
 }

@@ -65,6 +65,7 @@ func New(drivers []router.Driver) *cobra.Command {
 		a.extraCmd(),
 		a.factoryResetCmd(),
 		a.featuresCmd(),
+		a.fibreCmd(),
 		a.firewallCmd(),
 		a.firmwareCmd(),
 		a.lanCmd(),

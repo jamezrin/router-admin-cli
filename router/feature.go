@@ -90,6 +90,8 @@ type Network struct {
 
 	DDNSStatus Reader[DynamicDNSStatus] `feature:"ddns status"`
 
+	Fibre Reader[Fibre] `feature:"fibre"`
+
 	LAN Reader[LAN] `feature:"lan"`
 
 	LANAliases Lister[LANAlias] `feature:"lan aliases"`
