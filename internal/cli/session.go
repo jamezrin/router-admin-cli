@@ -28,6 +28,7 @@ func (a *app) session(cmd *cobra.Command, f func(context.Context, *router.Router
 	if err != nil {
 		return err
 	}
+	a.sessionPassword = password
 	// Time spent typing the password does not count.
 	ctx, cancel = context.WithTimeout(cmd.Context(), a.timeout)
 	defer cancel()

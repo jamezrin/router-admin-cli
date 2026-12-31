@@ -23,6 +23,8 @@ type app struct {
 	json         bool
 	showSecrets  bool
 	timeout      time.Duration
+
+	sessionPassword string // of the last session, to keep it out of recordings
 }
 
 // New returns the root command, supporting the routers of the given drivers.
@@ -70,6 +72,7 @@ func New(drivers []router.Driver) *cobra.Command {
 		a.portsCmd(),
 		a.qosCmd(),
 		a.rebootCmd(),
+		a.recordCmd(),
 		a.remoteCmd(),
 		a.restoreCmd(),
 		a.routesCmd(),

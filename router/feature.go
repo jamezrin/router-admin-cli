@@ -30,6 +30,9 @@ type Router struct {
 	// Extensions are the features that only this family of routers has.
 	Extensions []Extension
 
+	// Pages is nil if the driver does not give access to the panel's pages.
+	Pages Pages
+
 	// Closer ends the session. Routers often allow very few at a time.
 	io.Closer
 }

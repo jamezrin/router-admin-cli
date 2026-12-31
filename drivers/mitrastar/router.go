@@ -82,6 +82,7 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.System.RemoteSwitch = remoteSwitch{d.writer("remote switch")}
 	r.System.Restore = restore{d.writer("restore")}
 	r.System.Settings = systemSettings{d.writer("system")}
+	r.Pages = panelPages{d.fetch}
 	r.System.Status = router.ReaderFunc[router.Status](d.status)
 	r.System.Traceroute = probe{d.writer("traceroute"), traceroute}
 	r.VoIP.Accounts = router.ListerFunc[router.VoIPAccount](d.voipAccounts)
