@@ -77,8 +77,7 @@ func TestStatus(t *testing.T) {
 	equal(t, s, router.Status{
 		Model: "GPT-2742GX4X5v6", Firmware: "GL_g2.5_100XNT0b23", Serial: "SERIAL123", MAC: "02:00:00:00:00:01",
 		UptimeSeconds: 8*86400 + 13*3600 + 29*60, CPUPercent: &cpu, MemoryPercent: &mem,
-		Optical: &router.Optical{RxPowerDBm: -18.24, TxPowerDBm: 2.31, TemperatureC: 48.5, VoltageV: 3.29,
-			UptimeSeconds: 8*86400 + 13*3600 + 27*60 + 42},
+		FibreUptimeSeconds: new(int64(8*86400 + 13*3600 + 27*60 + 42)),
 		Ports: []router.Port{{Name: "LAN1", Up: true, Rate: "1000M/Full"}, {Name: "LAN2", Up: true, Rate: "1000M/Full"},
 			{Name: "LAN3"}, {Name: "LAN4", Up: true, Rate: "1000M/Full"}},
 	})
@@ -86,6 +85,7 @@ func TestStatus(t *testing.T) {
 
 func TestNetwork(t *testing.T) {
 	r := saved(t, nil)
+	equal(t, get(t, r.Network.Fibre), router.Fibre{RxPowerDBm: -18.24, TxPowerDBm: 2.31, TemperatureC: 48.5, VoltageV: 3.29})
 	up := true
 	equal(t, list(t, r.Network.WAN), []router.WAN{
 		{Name: "Internet", Enabled: true, Up: &up, Encapsulation: "PPPoE", VLAN: 6, NAT: true, IP: ip("203.0.113.1")},

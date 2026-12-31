@@ -28,11 +28,8 @@ func statusTable(s router.Status) [][]string {
 	if s.MemoryPercent != nil {
 		rows = append(rows, []string{"Memory", fmt.Sprintf("%d%%", *s.MemoryPercent)})
 	}
-	if o := s.Optical; o != nil {
-		rows = append(rows,
-			[]string{"Fibre uptime", uptime(o.UptimeSeconds)},
-			[]string{"Fibre power", fmt.Sprintf("rx %.2f dBm, tx %.2f dBm", o.RxPowerDBm, o.TxPowerDBm)},
-			[]string{"Fibre module", fmt.Sprintf("%.1f °C, %.2f V", o.TemperatureC, o.VoltageV)})
+	if s.FibreUptimeSeconds != nil {
+		rows = append(rows, []string{"Fibre uptime", uptime(*s.FibreUptimeSeconds)})
 	}
 	for _, p := range s.Ports {
 		state := "down"
@@ -42,4 +39,17 @@ func statusTable(s router.Status) [][]string {
 		rows = append(rows, []string{p.Name, state})
 	}
 	return rows
+}
+
+func (a *app) fibreCmd() *cobra.Command {
+	return getCmd(a, "fibre", "Show the signal levels of the fibre",
+		func(r *router.Router) router.Reader[router.Fibre] { return r.Network.Fibre },
+		func(f router.Fibre) [][]string {
+			return [][]string{
+				{"Received power", fmt.Sprintf("%.2f dBm", f.RxPowerDBm)},
+				{"Sent power", fmt.Sprintf("%.2f dBm", f.TxPowerDBm)},
+				{"Temperature", fmt.Sprintf("%.1f °C", f.TemperatureC)},
+				{"Voltage", fmt.Sprintf("%.2f V", f.VoltageV)},
+			}
+		})
 }

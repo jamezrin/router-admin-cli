@@ -79,7 +79,8 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | Command | Shows |
 |---|---|
 | `detect` | Router model, without logging in |
-| `status` | Firmware, uptime, load, fibre levels, Ethernet ports |
+| `status` | Firmware, uptime, load, Ethernet ports |
+| `fibre` | Signal levels of the fibre |
 | `wan`, `lan` | Internet connections; LAN and DHCP settings |
 | `wan show <name>` | One connection in detail: VLAN, MTU, DNS, PPPoE user |
 | `wan tunnel`, `wan tunnel status` | Tunnel between IPv4 and IPv6 |

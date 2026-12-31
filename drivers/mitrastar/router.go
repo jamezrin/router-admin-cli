@@ -41,6 +41,7 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.Network.Clients = router.ListerFunc[router.Client](d.clients)
 	r.Network.DDNS = ddnsSetting{d.writer("ddns")}
 	r.Network.DDNSStatus = router.ReaderFunc[router.DynamicDNSStatus](d.ddnsStatus)
+	r.Network.Fibre = router.ReaderFunc[router.Fibre](d.fibre)
 	r.Network.LAN = lanSettings{d.writer("lan")}
 	r.Network.LANAliases = aliasEditor{d.writer("lan aliases")}
 	r.Network.LANIPv6 = ipv6Settings{d.writer("lan ipv6")}
