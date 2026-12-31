@@ -51,6 +51,14 @@ func (a *app) leasesCmd() *cobra.Command {
 	return cmd
 }
 
+func leaseTable(v []router.StaticLease) [][]string {
+	rows := [][]string{{"ID", "MAC", "IP", "ENABLED"}}
+	for _, l := range v {
+		rows = append(rows, []string{l.ID, l.MAC, addr(l.IP), yesNo(l.Enabled)})
+	}
+	return rows
+}
+
 type leaseFlags struct{ mac, ip string }
 
 func (f *leaseFlags) register(cmd *cobra.Command) {

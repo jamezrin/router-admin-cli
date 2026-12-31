@@ -21,9 +21,19 @@ var portKind = kind[router.PortForward]{
 	},
 }
 
-func (a *app) portCmds() []*cobra.Command {
-	cmds := []*cobra.Command{a.portAddCmd(), a.portEditCmd(), removeCmd(a, portKind, "name or id")}
-	return append(cmds, toggleCmds(a, portKind, "name or id", func(r *router.PortForward, on bool) { r.Enabled = on })...)
+func (a *app) portsCmd() *cobra.Command {
+	cmd := listCmd(a, "ports", "List and change port forwarding rules", portKind.pick, forwardTable)
+	cmd.AddCommand(a.portAddCmd(), a.portEditCmd(), removeCmd(a, portKind, "name or id"))
+	cmd.AddCommand(toggleCmds(a, portKind, "name or id", func(r *router.PortForward, on bool) { r.Enabled = on })...)
+	return cmd
+}
+
+func forwardTable(v []router.PortForward) [][]string {
+	rows := [][]string{{"ID", "NAME", "PROTOCOL", "EXTERNAL", "TARGET", "INTERNAL", "ENABLED"}}
+	for _, f := range v {
+		rows = append(rows, []string{f.ID, f.Name, string(f.Protocol), f.External.String(), addr(f.Target), f.Internal.String(), yesNo(f.Enabled)})
+	}
+	return rows
 }
 
 // ruleFlags describe a rule on the command line.
