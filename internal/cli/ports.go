@@ -27,7 +27,7 @@ var portKind = kind[router.PortForward]{
 
 func (a *app) portsCmd() *cobra.Command {
 	cmd := listCmd(a, "ports", "List and change port forwarding rules", portKind.pick, forwardTable)
-	cmd.AddCommand(a.portAddCmd(), a.portEditCmd(), removeCmd(a, portKind, "name or id"))
+	cmd.AddCommand(a.portAddCmd(), a.portEditCmd(), removeCmd(a, portKind, "name or id"), a.triggersCmd())
 	cmd.AddCommand(toggleCmds(a, portKind, "name or id", func(r *router.PortForward, on bool) { r.Enabled = on })...)
 	return cmd
 }
@@ -66,7 +66,7 @@ func (f *ruleFlags) apply(cmd *cobra.Command, r *router.PortForward) (err error)
 	}
 	if set("protocol") || r.Protocol == "" {
 		if r.Protocol, err = parseProtocol(f.protocol); err != nil {
-			return err
+			return fmt.Errorf("--protocol: %w", err)
 		}
 	}
 	if set("target") {
@@ -145,7 +145,7 @@ func parseProtocol(s string) (router.Protocol, error) {
 	case "both", "tcp+udp":
 		return router.TCPUDP, nil
 	}
-	return "", fmt.Errorf("--protocol: %q is not tcp, udp or both", s)
+	return "", fmt.Errorf("%q is not tcp, udp or both", s)
 }
 
 func parseRange(s string) (router.PortRange, error) {

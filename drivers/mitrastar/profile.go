@@ -35,6 +35,10 @@ var gpt2742gx4x5v6 = profile{
 			"ports",
 		},
 	},
+	extensions: []string{
+		"nat-full-feature",
+		"nat-mappings",
+	},
 	ethernetPorts: 4,
 	ssidsPerBand:  3,
 	maxForwards:   80,

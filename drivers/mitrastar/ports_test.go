@@ -175,6 +175,20 @@ func TestForwardEditor(t *testing.T) {
 		}})
 }
 
+// The form is the one that the page submits to turn a rule on. The rule is read
+// back as "N/A" while it is off.
+func TestEnableForm(t *testing.T) {
+	f := newFakeRules()
+	ed := openEditor(t, f)
+	on := with(game, func(r *router.PortForward) { r.Enabled = true })
+	if err := router.Save(t.Context(), ed, edit{Before: &game, After: on}); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, list(t, ed), []router.PortForward{web, *on})
+	equal(t, f.forms, []string{"Addr=192.168.1.51&PortRule_Active=Yes&PortRule_Protocol=UDP&actionFlag=1&appName=game&end_port=7010" +
+		"&oEnd=7010&oStart=7000&reloadFlag=1&ruleindex=1&sessionKey=&start_port=7000&submitValue=1"})
+}
+
 func TestFullTable(t *testing.T) {
 	f := newFakeRules()
 	for i := range f.slots {

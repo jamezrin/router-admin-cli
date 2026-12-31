@@ -85,8 +85,8 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `routes` | Active routes |
 | `voip` | Registration, calls and phones of the phone service |
 | `logs` | System log, filtered by `--level` or `--category` |
-| `ports` | Port forwarding rules, marking those made by UPnP |
-| `upnp`, `dmz`, `nat sip-alg` | UPnP; the DMZ host; SIP ALG |
+| `ports`, `ports triggers` | Port forwarding rules, marking those made by UPnP; port triggers |
+| `upnp`, `dmz`, `nat`, `nat sip-alg` | UPnP; the DMZ host; NAT loopback; SIP ALG |
 | `features` | What this program can do with your router; the limits too with `--json` |
 | `extra` | Features that only some routers have |
 | `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, never the keys |
@@ -114,6 +114,20 @@ commands ask for it or read it from a file; never write it in the command.
 | `ports rm <rule>` | Removes a rule |
 
 A rule is given by name or id.
+
+### Port triggers and NAT
+
+| Command | Does |
+|---|---|
+| `ports triggers add` | Opens ports (`--open`) to the device that connects to others (`--trigger`), with a `--name`, `--trigger-protocol`, `--open-protocol` and `--disabled` |
+| `ports triggers edit`, `enable`, `disable`, `rm` | As for port rules |
+| `nat set --loopback on`, `nat set --loopback off` | Lets devices at home use the public address of a forwarded port, or not |
+
+MitraStar routers also have a NAT mode in which a connection follows fixed
+address mappings: see `extra show nat-full-feature` and `extra show nat-mappings`.
+
+These changes were not tried on a real router yet, so they need
+`--allow-untested`.
 
 ### Changing static leases
 

@@ -45,7 +45,10 @@ type ruleTable struct {
 }
 
 // ruleTable uses the operator's page because the native table omits the
-// protocol. Rules are "slot|name|protocol|ip|wan from|wan to|lan from|lan
+// protocol. The native page has no other field: its list of WAN connections only
+// offers the default one, and neither reading nor adding rules submits a choice.
+//
+// Rules are "slot|name|protocol|ip|wan from|wan to|lan from|lan
 // to|active", joined with "&".
 func (d device) ruleTable(ctx context.Context) (ruleTable, error) {
 	p, err := d.page(ctx, forwardsPage)
