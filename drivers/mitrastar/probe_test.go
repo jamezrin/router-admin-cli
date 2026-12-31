@@ -1,6 +1,7 @@
 package mitrastar
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -9,33 +10,42 @@ import (
 	"github.com/jamezrin/router-admin-cli/router/drivertest"
 )
 
-// result is the page with the output of a test, as JavaScript.
-func result(out string) string {
-	return `<script>var strings = "This area is read only."; var PingFlag = "0";
-	var catFile = "` + out + `";</script>`
+// result is the page with the output of a test: a script for each line, and a
+// last one with the flag of the test unless it is empty.
+func result(flag string, lines ...string) string {
+	script := func(flag, line string) string {
+		return fmt.Sprintf("<script>\n\tvar strings = \"\";\n\tvar PingFlag = \"%s\";\n\n\tvar catFile = \"%s\";\n</script>\n", flag, line)
+	}
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString(script("", l))
+	}
+	if flag != "" {
+		b.WriteString(script(flag, ""))
+	}
+	return b.String()
 }
 
-const oldPing = `PING 192.0.2.9 (192.0.2.9): 56 data bytes\n1 packets transmitted, 1 packets received, 0% packet loss\n`
+// idle is the page once it was read, or before a test starts.
+var idle = result("0")
 
 func newProbe(t *testing.T, outputs ...string) (*fakePanel, *router.Router) {
 	f := newFakePanel(t)
 	path := "/cgi-bin/" + probeResultPage
-	f.pages[path] = result(oldPing)
+	f.pages[path] = idle
 	f.onPost = func(string, url.Values) string {
-		f.next = map[string][]string{path: nil}
-		for _, o := range outputs {
-			f.next[path] = append(f.next[path], result(o))
-		}
+		f.next = map[string][]string{path: append(outputs, idle)}
 		return ""
 	}
 	return f, f.open(t)
 }
 
 func TestPing(t *testing.T) {
+	long := strings.Repeat("x", maxProbePiece)
 	f, r := newProbe(t,
-		oldPing, // not started yet
-		`PING example.com (192.0.2.1): 56 data bytes\n64 bytes from`,
-		`PING example.com (192.0.2.1): 56 data bytes\n64 bytes from 192.0.2.1: seq=0 &lt;ok&gt; \"q\"\n1 packets transmitted, 1 packets received, 0% packet loss\nround-trip min/avg/max = 1/1/1 ms`,
+		idle, // not started yet
+		result("1", "PING example.com (192.0.2.1): 56 data bytes", "64 bytes from 192.0.2.1: seq=0 &lt;ok&gt;", long, "cut", "",
+			"--- example.com ping statistics ---", "1 packets transmitted, 1 packets received, 0% packet loss"),
 	)
 	var got []string
 	if err := router.Run(t.Context(), r.System.Ping, router.Probe{Host: "example.com"}, func(s string) { got = append(got, s) }); err != nil {
@@ -43,18 +53,30 @@ func TestPing(t *testing.T) {
 	}
 	equal(t, got, []string{
 		"PING example.com (192.0.2.1): 56 data bytes",
-		`64 bytes from 192.0.2.1: seq=0 <ok> "q"`,
+		"64 bytes from 192.0.2.1: seq=0 <ok>",
+		long + "cut",
+		"",
+		"--- example.com ping statistics ---",
 		"1 packets transmitted, 1 packets received, 0% packet loss",
-		"round-trip min/avg/max = 1/1/1 ms",
 	})
 	wantPosts(t, f, "/cgi-bin/mhs_diagnose.cgi?PINGFlag=1&diagAddr=example.com&sessionKey=&wanPVCFlag=0")
 }
 
-func TestOldResultIsNotShown(t *testing.T) {
-	_, r := newProbe(t)
-	err := router.Run(t.Context(), r.System.Ping, router.Probe{Host: "example.com"}, func(s string) { t.Errorf("showed %q", s) })
-	if err == nil || !strings.Contains(err.Error(), "no new result") {
-		t.Errorf("got %v", err)
+func TestProbeFailures(t *testing.T) {
+	for name, tc := range map[string]struct {
+		outputs []string
+		want    string
+	}{
+		"never starts": {nil, "no result"},
+		"no output":    {[]string{result("1")}, "no route"},
+		"another test": {[]string{result("1", "PING 192.0.2.9 (192.0.2.9): 56 data bytes")}, "another test"},
+		"cut short":    {[]string{result("", "PING example.com (192.0.2.1): 56 data bytes")}, "cut short"},
+	} {
+		_, r := newProbe(t, tc.outputs...)
+		err := router.Run(t.Context(), r.System.Ping, router.Probe{Host: "example.com"}, func(string) {})
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: got %v", name, err)
+		}
 	}
 }
 
@@ -70,7 +92,7 @@ func TestProbeFlags(t *testing.T) {
 		{true, router.Probe{Host: "192.0.2.1"}, "4"},
 		{true, router.Probe{Host: "2001:db8::1"}, "3"},
 	} {
-		f, r := newProbe(t, `done\n`)
+		f, r := newProbe(t, result(tc.flag, "to "+tc.in.Host))
 		a := r.System.Ping
 		if tc.trace {
 			a = r.System.Traceroute
@@ -87,8 +109,8 @@ func TestProbeFlags(t *testing.T) {
 func TestProbeRefuses(t *testing.T) {
 	prepare := func(f *fakePanel) {
 		path := "/cgi-bin/" + probeResultPage
-		f.pages[path] = result("")
-		f.onPost = func(string, url.Values) string { f.pages[path] = result(`done\n`); return "" }
+		f.pages[path] = idle
+		f.onPost = func(string, url.Values) string { f.pages[path] = result("1", "to example.com"); return "" }
 	}
 	refused := map[string]drivertest.RefusedInput[router.Probe]{
 		"long name":       {In: router.Probe{Host: strings.Repeat("a", 40) + ".example.com"}, Want: "50"},

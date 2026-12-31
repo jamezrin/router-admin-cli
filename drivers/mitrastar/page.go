@@ -170,12 +170,17 @@ func (p *page) find(re *regexp.Regexp, what string) string {
 // jsVar returns a string that the page assigns to a JavaScript variable.
 func (p *page) jsVar(name string) string {
 	re := regexp.MustCompile(`(?m)(?:^|[\s;])` + regexp.QuoteMeta(name) + `\s*=\s*(?:'([^'\n]*)'|"([^"\n]*)")`)
-	m := re.FindStringSubmatch(p.raw)
-	if m == nil {
-		p.fail("%s not found", name)
-		return ""
+	for _, m := range re.FindAllStringSubmatchIndex(p.raw, -1) {
+		// Some pages have an old value in a comment before the real one.
+		line := p.raw[strings.LastIndexByte(p.raw[:m[1]-1], '\n')+1 : m[1]]
+		if strings.HasPrefix(strings.TrimSpace(line), "//") {
+			continue
+		}
+		g := re.FindStringSubmatch(p.raw[m[0]:m[1]])
+		return g[1] + g[2]
 	}
-	return m[1] + m[2]
+	p.fail("%s not found", name)
+	return ""
 }
 
 func (p *page) floatVar(name string) float64 {

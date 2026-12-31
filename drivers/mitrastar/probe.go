@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"net"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -21,21 +20,17 @@ const (
 	probeResultPage = "mhs_diagGeneral.cgi"
 	maxProbeHost    = 50 // the size of the field
 	probeInterval   = time.Second
+	probeAttempts   = 5
+	// maxProbePiece is the length at which the router cuts a line in two.
+	maxProbePiece = 126
 )
 
 // probeKind is a test that the router can run.
-type probeKind struct {
-	flag4, flag6 string
-	// end is in the output of a test that finished. Without it, the test is
-	// over after quiet reads without news.
-	end   string
-	quiet int
-}
+type probeKind struct{ flag4, flag6 string }
 
 var (
-	ping = probeKind{flag4: "1", flag6: "2", end: "packet loss", quiet: 10}
-	// Each hop that does not answer takes some 15 seconds.
-	traceroute = probeKind{flag4: "4", flag6: "3", quiet: 20}
+	ping       = probeKind{flag4: "1", flag6: "2"}
+	traceroute = probeKind{flag4: "4", flag6: "3"}
 )
 
 // probe implements router.Action.
@@ -60,97 +55,98 @@ func (p probe) Check(_ context.Context, in router.Probe) error {
 	return nil
 }
 
-// Run starts a test and reads its output until it ends. The router keeps the
-// output of the last test, so that of another one must not be shown.
+// Run starts a test and reads its output, which the router gives only once and
+// sends as the test goes on.
 func (p probe) Run(ctx context.Context, in router.Probe, emit func(string)) error {
-	old, err := p.output(ctx)
-	if err != nil {
-		return err
-	}
 	flag := p.kind.flag4
 	if a, err := netip.ParseAddr(in.Host); in.IPv6 || (err == nil && a.Is6()) {
 		flag = p.kind.flag6
 	}
-	err = p.post(ctx, "/cgi-bin/"+probePage, url.Values{
+	err := p.post(ctx, "/cgi-bin/"+probePage, url.Values{
 		"wanPVCFlag": {"0"},
 		"diagAddr":   {in.Host},
 		"PINGFlag":   {flag},
 		"sessionKey": {""},
 	})
-	// The router may answer only once the test ends.
-	if err != nil && !errors.Is(err, router.ErrInterrupted) {
+	if err != nil {
 		return err
 	}
-
-	last, shown := old, 0
-	for quiet := 0; quiet < p.kind.quiet; {
+	for range probeAttempts {
+		o := probeOutput{host: in.Host, flag: flag, emit: emit}
+		if err := p.session.lines(ctx, "/cgi-bin/"+probeResultPage, o.add); err != nil {
+			return err
+		}
+		if o.ended || o.shown {
+			return o.end()
+		}
+		// It has not started yet.
 		if err := wait.Sleep(ctx, probeInterval); err != nil {
 			return err
 		}
-		now, err := p.output(ctx)
-		if busy(ctx, err) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if now == last {
-			quiet++
-			continue
-		}
-		last, quiet = now, 0
-		// The last line may be incomplete.
-		lines := strings.Split(now, "\n")
-		lines = lines[:len(lines)-1]
-		for ; shown < len(lines); shown++ {
-			emit(lines[shown])
-		}
-		if p.kind.end != "" && strings.Contains(now, p.kind.end) {
-			quiet = p.kind.quiet - 1 // one more read, for the lines after it
-		}
 	}
-	if last == old {
-		return errors.New("the router gave no new result; it may be unable to find the host")
-	}
-	lines := strings.Split(last, "\n")
-	for _, l := range lines[min(shown, len(lines)):] {
-		if l != "" {
-			emit(l)
-		}
-	}
-	return nil
-}
-
-// busy reports whether a page did not arrive in time, though there is still
-// some left.
-func busy(ctx context.Context, err error) bool {
-	var n net.Error
-	return errors.As(err, &n) && n.Timeout() && ctx.Err() == nil
+	return errNoProbe
 }
 
 var (
-	probeOutputRe = regexp.MustCompile(`(?s)var catFile = "((?:[^"\\]|\\.)*)";`)
-	jsEscapeRe    = regexp.MustCompile(`(?s)\\.`)
-	lineBreakRe   = regexp.MustCompile(`(?i)<br\s*/?>|\r\n?`)
+	errNoProbe   = errors.New("the router gave no result")
+	probePieceRe = regexp.MustCompile(`^\s*var catFile = "(.*)";\s*$`)
+	probeFlagRe  = regexp.MustCompile(`^\s*var PingFlag = "(\d*)";\s*$`)
 )
 
-// output returns what the last test wrote. The page has it as a JavaScript
-// string of HTML.
-func (p probe) output(ctx context.Context) (string, error) {
-	doc, err := p.page(ctx, probeResultPage)
-	if err != nil {
-		return "", err
+// probeOutput takes the output of a test out of the result page. It has a
+// script for each line of the output, and a last one with the flag of the test.
+type probeOutput struct {
+	host, flag string
+	emit       func(string)
+	line       string // so far
+	shown      bool
+	ended      bool
+}
+
+func (o *probeOutput) add(page string) error {
+	if m := probeFlagRe.FindStringSubmatch(page); m != nil {
+		o.ended = o.ended || m[1] == o.flag
+		return nil
 	}
-	s := jsEscapeRe.ReplaceAllStringFunc(doc.find(probeOutputRe, "test result"), func(e string) string {
-		switch e[1] {
-		case 'n':
-			return "\n"
-		case 'r':
-			return ""
-		case 't':
-			return "\t"
+	m := probePieceRe.FindStringSubmatch(page)
+	if m == nil || (o.ended && m[1] == "") {
+		return nil
+	}
+	o.line += html.UnescapeString(m[1])
+	if len(m[1]) >= maxProbePiece {
+		return nil
+	}
+	return o.show()
+}
+
+// show gives the line that was read. The first one names the host.
+func (o *probeOutput) show() error {
+	line := strings.TrimRight(o.line, " \r")
+	o.line = ""
+	if !o.shown {
+		if line == "" {
+			return nil
 		}
-		return e[1:]
-	})
-	return html.UnescapeString(lineBreakRe.ReplaceAllString(s, "\n")), doc.err
+		if !strings.Contains(strings.ToLower(line), strings.ToLower(o.host)) {
+			return errors.New("the router answered with the result of another test; try again")
+		}
+	}
+	o.shown = true
+	o.emit(line)
+	return nil
+}
+
+func (o *probeOutput) end() error {
+	if o.line != "" {
+		if err := o.show(); err != nil {
+			return err
+		}
+	}
+	switch {
+	case !o.shown:
+		return fmt.Errorf("%w; it may have no route to the host", errNoProbe)
+	case !o.ended:
+		return errors.New("the test was cut short")
+	}
+	return nil
 }

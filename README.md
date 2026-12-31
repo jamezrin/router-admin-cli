@@ -111,6 +111,7 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `features` | What this program can do with your router; the limits too with `--json` |
 | `extra` | Features that only some routers have |
 | `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, with the keys only if you ask |
+| `wifi wps`, `wifi filter`, `wifi schedule` | WPS; which devices may join; when the WiFi is off |
 
 Add `--json` for scripts:
 
@@ -205,9 +206,6 @@ A rule is given by name or id.
 MitraStar routers also have a NAT mode in which a connection follows fixed
 address mappings: see `extra show nat-full-feature` and `extra show nat-mappings`.
 
-These changes were not tried on a real router yet, so they need
-`--allow-untested`.
-
 ### Changing static leases
 
 | Command | Does |
@@ -281,6 +279,8 @@ asking. MitraStar routers have some limits of their own:
 
 - The filter mode is saved together with a filter, so add one first. They refuse
   the `allow` mode unless your own computer is in the list.
+- An IPv6 port rule can only be turned on or off: to change it, remove it and
+  add it again.
 - A parental control rule cannot be edited, nor go past midnight: use one rule
   until 23:59 and another from 00:00.
 
@@ -394,8 +394,16 @@ MitraStar routers have:
 
 | Name | What it is |
 |---|---|
+| `conditional-pools` | The two DHCP ranges for devices that send some vendor id, such as TV decoders. They cannot be added or removed, only changed or turned off with `enabled=no`, which may erase the range |
+| `connection-mode` | Several devices, only one, or a bridge |
+| `dns-routes` | Domains whose traffic goes through one connection |
 | `gpon-password` | Identifies the router on the fibre network. Useful when replacing the router |
+| `multicast` | IGMP, snooping and quick leave, which the operator's TV depends on |
+| `nat-full-feature`, `nat-mappings` | NAT with fixed address mappings |
+| `pppoe-passthrough` | Lets devices start their own PPPoE connections |
+| `rip` | RIP routing on the local network |
 | `snmp` | Communities, trap addresses and SNMPv3 user. `remote set snmp` turns SNMP on |
+| `wifi-advanced-2.4`, `wifi-advanced-5` | Fine settings of each radio |
 
 Secrets are shown as dots unless you add `--show-secrets`.
 
@@ -437,13 +445,6 @@ router-admin extra add dns-routes domain=example.com netmask=255.255.255.255 int
 router-admin qos queues add --name voice --priority 7
 router-admin qos classes add --name calls --queue voice --ether-type ipv4 --protocol udp --dest-port 5060-5061
 ```
-MitraStar routers have these:
-
-| Name | What it is |
-|---|---|
-| `conditional-pools` | The two DHCP ranges for devices that send some vendor id, such as TV decoders. They cannot be added or removed, only changed or turned off with `enabled=no`, which may erase the range |
-| `multicast` | IGMP, snooping and quick leave, which the operator's TV depends on |
-| `rip` | RIP routing on the local network |
 
 ### How changes are made
 

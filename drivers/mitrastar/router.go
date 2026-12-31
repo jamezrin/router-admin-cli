@@ -23,6 +23,7 @@ type session interface {
 	// changePassword logs in again once, with another password.
 	changePassword(ctx context.Context, password router.Secret) error
 	download(ctx context.Context, path string, w io.Writer) error
+	lines(ctx context.Context, path string, add func(line string) error) error
 	upload(ctx context.Context, path string, fields []field, file router.File) (page string, err error)
 }
 

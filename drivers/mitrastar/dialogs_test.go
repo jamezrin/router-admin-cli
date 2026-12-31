@@ -288,6 +288,9 @@ func setField(doc *goquery.Document, name, value string) {
 	switch {
 	case el.Is("select"):
 		el.Find("option").RemoveAttr("selected")
+		if el.Find("option").Length() == 1 {
+			return // as the router does
+		}
 		el.Find("option").FilterFunction(func(_ int, o *goquery.Selection) bool { return o.AttrOr("value", "") == value }).SetAttr("selected", "")
 	case el.AttrOr("type", "") == "checkbox":
 		el.RemoveAttr("checked")
@@ -313,8 +316,8 @@ func checkForms[T router.Item[T]](t *testing.T, pick func(*router.Router) router
 		t.Run(name, func(t *testing.T) {
 			r, f := openDialogs(t)
 			ed, err := router.Editable(pick(r))
-			if err != router.ErrUntested {
-				t.Fatalf("got %v, want ErrUntested", err)
+			if err != nil && err != router.ErrUntested {
+				t.Fatalf("got %v", err)
 			}
 			if err := router.Save(t.Context(), ed, tc.edit); err != nil {
 				t.Fatal(err)
