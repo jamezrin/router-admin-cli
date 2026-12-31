@@ -1,0 +1,23 @@
+<script>
+var AutoChannel = "{{bit (eq (index .Radios 1).Channel 0)}}";
+{{- with (index .Radios 1).Others}}
+var Bandwidth='{{.Bandwidth}}MHz';
+var BandwidthList='20,40,80,160';
+var PossibleModeList = "11ax,11ac,11an"
+var WlModeVal = "{{.Wirelessband}}";
+</script>
+<FORM METHOD="POST" ACTION="/cgi-bin/wlan5_others.cgi" name="advanced">
+<li name="Country" id='Country'>ES</li>
+<input type='text' id="BeaconInterval" name='BeaconInterval' value='100' />
+<input type='text' id="DTIMInterval" name='DTIMInterval' value='{{.DtimInterval}}' />
+<SELECT id='wlPmf_5G' NAME="wlPmf"><option value="disabled" {{selected .Pmf "disabled"}}>Disabled</option><option value="optional" {{selected .Pmf "optional"}}>Optional</option><option value="required" {{selected .Pmf "required"}}>Required</option></SELECT>
+<select id='ShortGI' name="ShortGI"><option value="0" {{selected .ShortGI "0"}}>Long</option><option value="2" {{selected .ShortGI "2"}}>Short</option><option value="1" {{selected .ShortGI "1"}}>Auto</option></select>
+<input type="checkbox" name="Beamforming" id="Beamforming" {{checked (eq .Beamforming "1")}}/>
+<input type="checkbox" name="SCS" id="SCS" {{checked (eq .EnableScs "true")}}/>
+<input type="checkbox" name="TDWR" id="TDWR" {{checked (eq .EnableTDWR "1")}}/>
+<input type="checkbox" name="Airtime" id="Airtime" {{checked (eq .AirtimeFairness "1")}}/>
+<input type="checkbox" name="SDFS" id="SDFS" {{checked (eq .EnableSDfs "1")}}/>
+<SELECT id='Roaming' NAME="Roaming"><OPTION value="0" {{selected .EnableRoaming "0"}}>Disabled</option><OPTION value="1" {{selected .EnableRoaming "1"}}>Enabled</option></SELECT>
+{{- end}}
+<SELECT id='Unique_SSID' NAME="Unique_SSID"><OPTION value="0" {{selected (bit .Unique) "0"}}>Disabled</option><OPTION value="1" {{selected (bit .Unique) "1"}}>Enabled</option></SELECT>
+</FORM>

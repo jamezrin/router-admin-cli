@@ -1,0 +1,12 @@
+<table>
+<tr><td>#</td><td id="WLAN_ScheduleList_Status_text">Status</td><td id="WLAN_ScheduleList_RuleName_text">RuleName</td><td id="WLAN_ScheduleList_Days_text">Days</td></tr>
+{{range $i, $t := .OffTimes}}{{$n := inc $i}}<tr>
+<td>{{$n}}</td>
+<td><img src="../html/images/i_active_{{if $t.Enabled}}on{{else}}off{{end}}.gif" id="Status_icon_{{$n}}" /></td>
+<td id='Rule_Name_{{$n}}'>{{html $t.Name}}</td>
+<td><ul>{{range $d, $day := days}}<li class='{{if hasDay $t.Days $d}}on{{else}}off{{end}}' id='{{$day}}_icon_{{$n}}'></li>
+{{end}}</ul></td>
+<td id='start_time_value_{{$n}}'>{{$t.From}}</td>
+<td id='end_time_value_{{$n}}'>{{$t.To}}</td>
+</tr>
+{{end}}</table>

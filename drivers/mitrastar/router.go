@@ -89,9 +89,16 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.VoIP.Providers = router.ListerFunc[router.VoIPProvider](d.voipProviders)
 	r.VoIP.SpeedDial = speedDialEditor{d.writer("voip speed-dial")}
 	r.VoIP.Status = router.ReaderFunc[router.VoIPStatus](d.voip)
-	r.WiFi.Networks = router.ListerFunc[router.WiFiNetwork](d.networks)
-	r.WiFi.Radios = router.ListerFunc[router.Radio](d.radios)
+	r.WiFi.FilterDevices = filterDeviceEditor{d.writer("wifi filter devices")}
+	r.WiFi.Filters = filterEditor{d.writer("wifi filter")}
+	r.WiFi.Networks = networkEditor{d.writer("wifi networks")}
+	r.WiFi.OffTimes = offTimeEditor{d.writer("wifi schedule")}
+	r.WiFi.Radios = radioEditor{d.writer("wifi radios")}
+	r.WiFi.Schedule = scheduleSwitch{d.writer("wifi schedule switch")}
+	r.WiFi.ScheduleClock = router.ReaderFunc[router.Clock](d.clock)
 	r.WiFi.Stations = router.ListerFunc[router.Station](d.stations)
+	r.WiFi.WPS = wpsEditor{d.writer("wifi wps")}
+	r.WiFi.WPSPair = wpsPairing{d.writer("wifi wps pair")}
 	for _, x := range d.extensions() {
 		if slices.Contains(d.profile.extensions, x.Name) {
 			r.Extensions = append(r.Extensions, x)
@@ -114,6 +121,8 @@ func (d device) extensions() []router.Extension {
 		router.ExtendSetting("pppoe-passthrough", "Let devices open their own PPPoE connections to the operator", pppoePassthrough{d.writer("extra pppoe-passthrough")}),
 		router.ExtendSetting("rip", "RIP routing on the local network", ripSettings{d.writer("extra rip")}),
 		router.ExtendSetting("snmp", "Communities, traps and SNMPv3 user", snmpSetting{d.writer("extra snmp")}),
+		router.ExtendSetting("wifi-advanced-2.4", "Advanced settings of the 2.4GHz radio", d.advanced24()),
+		router.ExtendSetting("wifi-advanced-5", "Advanced settings of the 5GHz radio", d.advanced5()),
 	}
 }
 

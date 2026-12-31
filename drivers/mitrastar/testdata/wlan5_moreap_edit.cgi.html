@@ -1,0 +1,26 @@
+<script>
+var PossibleSecurityList = "61504"
+{{- $n := index (index .Radios 1).Networks .Guest}}
+document.moreap_edit.OldSSID.value = decodeURIComponent("{{escape $n.SSID}}");
+{{- range $i, $x := (index .Radios 1).Networks}}
+document.moreap_edit.SSID_{{$i}}.value = decodeURIComponent("{{escape $x.SSID}}");
+{{- end}}{{range $i, $x := (index .Radios 0).Networks}}
+document.moreap_edit.BAND24_SSID_{{$i}}.value = decodeURIComponent("{{escape $x.SSID}}");
+{{- end}}
+document.moreap_edit.wlWpaPsk.value = decodeURIComponent("{{escape $n.Key}}");
+uniqSSIDEnableIdxs.push(1);
+</script>
+<FORM METHOD="POST" name="moreap_edit" action="/cgi-bin/wlan5_moreAP.cgi">
+<INPUT TYPE="HIDDEN" NAME="CurSSIDIdx" value="{{.Guest}}">
+<INPUT TYPE="HIDDEN" NAME="MbssMaxNum" value="4">
+<INPUT TYPE="HIDDEN" NAME="SecMode" value="{{$n.Mode}}">
+<INPUT TYPE="HIDDEN" NAME="EncrypTypeMode" value="AES">
+<INPUT TYPE="HIDDEN" NAME="PublicKey" ID="PublicKey" value="{{.PublicKey}}">
+<input type="checkbox" id="WlEnable_5GMore" name="WlEnable" {{checked $n.On}}>
+<input type="checkbox" name="wl_hide" id="wl_hide_5GMore" {{checked $n.Hidden}}/>
+<input type="checkbox" id="Isolation_CheckBox_5G" name="Isolation" {{checked $n.Isolated}}/>
+<input type='text' id="MaxAssoc" name='MaxAssoc' VALUE="64">
+<input type="checkbox" name="Auto_Password" id="Auto_Password" />
+<input type="password" name="wlKeys1" id="wlKeys1" VALUE="" />
+<input type="text" id="wlWpaGtkRekey_More" name="wlWpaGtkRekey" value="3600" />
+</FORM>

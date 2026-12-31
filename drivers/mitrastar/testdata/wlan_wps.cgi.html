@@ -1,0 +1,19 @@
+{{- with index .Radios 0 -}}
+<FORM METHOD="POST" ACTION="/cgi-bin/wlan_wps.cgi" name="wps">
+<INPUT TYPE="HIDDEN" NAME="WpsStart" value="0">
+<INPUT TYPE="HIDDEN" NAME="WpsConfModeAll" value="7">
+<INPUT TYPE="HIDDEN" NAME="WPSMode_Selection" value="0">
+<INPUT TYPE="HIDDEN" NAME="WpsReleaseConfig" value="0">
+<INPUT TYPE="HIDDEN" NAME="WpsFlag" value="0">
+<INPUT TYPE="HIDDEN" NAME="WpsConfModeNone" value="0">
+<INPUT TYPE="HIDDEN" NAME="WPSConfigured" value="">
+<INPUT TYPE="HIDDEN" NAME="WPSLocked" value="">
+<INPUT TYPE="HIDDEN" NAME="SecMode" value="">
+<INPUT TYPE="HIDDEN" NAME="NewPinCode" value="12345670">
+<input type="hidden" name="WPSActiveFlag" value="1">
+<INPUT TYPE="HIDDEN" NAME="saveflag" value="0">
+<INPUT TYPE="HIDDEN" NAME="SSID_INDEX" value="0">
+<input name="wps_state" id="enableWPS" type="radio" value="1" {{checked .WPS}}/>
+<input name="wps_state" type="radio" id="disableWPS" value="0" {{checked (not .WPS)}}/>
+</form>
+{{- end}}

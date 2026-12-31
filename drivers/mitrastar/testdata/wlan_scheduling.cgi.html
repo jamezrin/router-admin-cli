@@ -1,0 +1,6 @@
+<FORM name="ScheduleForm" action="/cgi-bin/wlan_scheduling.cgi" method="post">
+<input id="radio" type="radio" name="WLAN_Scheduling_Active" {{checked .Schedule.Enabled}}/>
+<input id="radio2" type="radio" name="WLAN_Scheduling_Active" {{checked (not .Schedule.Enabled)}}/>
+<input type="hidden" name="EnableScheduleFlag" value="No">
+<input type="checkbox" name="wlan_force_off" id="wlan_force_off" {{checked .Schedule.Force}}/>
+</FORM>

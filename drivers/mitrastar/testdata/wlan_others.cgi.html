@@ -1,0 +1,24 @@
+{{- with (index .Radios 0).Others -}}
+<script>
+var bitmapBandwidth = "3";
+var selectedBW = "{{if eq .HT_BW "1"}}40{{else}}20{{end}}MHz";
+var possibleTxPowerList = "20,40,60,80,100";
+var selectedVal = "{{.TxPower}}";
+var PossibleModeList = "0,6,7,9,12,13";
+var WlModeVal = "{{.WirelessMode}}";
+</script>
+<FORM method="post" ACTION="/cgi-bin/wlan_others.cgi" name="others">
+<input type='text' id='wlFrgThrshld' name='wlFrgThrshld' value= '{{.FragThreshold}}'>
+<select id='wlTxPwrPcnt' name="wlTxPwrPcnt"></select>
+<select id='wlPreamble' name="wlPreamble"><option value="0" {{selected .TxPreamble "0"}}>Long</option><option value="1" {{selected .TxPreamble "1"}}>Short</option></select>
+<input type='text' id='wlDtmIntvl' name='wlDtmIntvl' value='{{.DtimPeriod}}'>
+<select id='wlShortGI' name="wlShortGI"><option value="0" {{selected .HT_GI "0"}}>Long</option><option value="2" {{selected .HT_GI "2"}}>Short</option><option value="1" {{selected .HT_GI "1"}}>Auto</option></select>
+<select id='Ctrl_Sideband' name="Ctrl_Sideband" disabled><option value="0" selected="selected">Lower</option><option value="1" >Upper</option></select>
+<select id='OBSS_Coex' name="OBSS_Coex"><option value="1" {{selected .Coexistence "1"}}>Enabled</option><option value="0" {{selected .Coexistence "0"}}>Disabled</option></select>
+<input type='text' id="RTS_Threshold" name="RTS_Threshold" value='2347' disabled>
+<input type='text' id="Beacon_Interval" name="Beacon_Interval" value='100' disabled>
+<input type='text' id="Global_max_clients" name="Global_max_clients" value='64' disabled>
+<SELECT id='wlPmf' NAME="wlPmf"><option value="disabled" {{selected .Pmf "disabled"}}>Disabled</option><option value="optional" {{selected .Pmf "optional"}}>Optional</option><option value="required" {{selected .Pmf "required"}}>Required</option></SELECT>
+{{- end}}
+<SELECT id='Unique_SSID' NAME="Unique_SSID"><OPTION value="0" {{selected (bit .Unique) "0"}}>Disabled</option><OPTION value="1" {{selected (bit .Unique) "1"}}>Enabled</option></SELECT>
+</FORM>
