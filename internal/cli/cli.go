@@ -53,6 +53,7 @@ func New(drivers []router.Driver) *cobra.Command {
 		a.backupCmd(),
 		a.changePasswordCmd(),
 		a.clientsCmd(),
+		a.ddnsCmd(),
 		a.detectCmd(),
 		a.dmzCmd(),
 		a.extraCmd(),

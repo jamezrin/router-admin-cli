@@ -1,0 +1,26 @@
+<html><head><script>
+document.getElementById("ID_6in4Tunnel_IPv4MaskLen").value = "32";
+document.getElementById("ID_6in4Tunnel_Prefix").value = "2002::";
+document.getElementById("ID_6in4Tunnel_Prefix_Length").value = "16";
+document.getElementById("ID_6in4Tunnel_BorderRelayAddress").value = "203.0.113.18";
+var ipoe = 0;
+var ppp = 1;
+</script></head><body><form>
+<input type="radio" name="Name_IPTunnel_Active_Radio" id="ID_IPTunnel_Active_Radio_0" value="1">
+<input type="radio" name="Name_IPTunnel_Active_Radio" id="ID_IPTunnel_Active_Radio_1" value="0" checked>
+<input type="text" name="Name_IPTunnel_TunnelName" id="ID_IPTunnel_TunnelName" VALUE="">
+<select name="Name_IPTunnel_Mode" id="ID_IPTunnel_Mode"><option value="6in4">6in4</option><option value="4in6">4in6</option></select>
+<span id="ID_IPTunnel_AssociatedWanIfName">ppp0</span>
+<span id="MLG_6IN4_IPTUNNEL_CONNSTATUS">Connection Status</span>
+<span id="ID_6in4Tunnel_ConnStatus">Down</span>
+<select name="Name_6in4Tunnel_Mechanism" id="ID_6in4Tunnel_Mechanism"><option value="6to4">6to4</option><option value="IPv6RapidDeployment">6rd</option></select>
+<select name="Name_6in4Tunnel_Dynamic" id="ID_6in4Tunnel_Dynamic"><option value="1">Yes</option><option value="0">No</option></select>
+<input type="text" name="Name_6in4Tunnel_IPv4MaskLen" id="ID_6in4Tunnel_IPv4MaskLen" VALUE="">
+<input type="text" name="Name_6in4Tunnel_Prefix" id="ID_6in4Tunnel_Prefix" VALUE="">
+<input type="text" name="Name_6in4Tunnel_Prefix_Length" id="ID_6in4Tunnel_Prefix_Length" VALUE="">
+<input type="text" name="Name_6in4Tunnel_BorderRelayAddress" id="ID_6in4Tunnel_BorderRelayAddress" VALUE="">
+<span id="MLG_4IN6_IPTUNNEL_CONNSTATUS">Connection Status</span>
+<span id="ID_4in6Tunnel_ConnStatus">Down</span>
+<select name="Name_4in6Tunnel_Dynamic" id="ID_4in6Tunnel_Dynamic"><option value="1">Yes</option><option value="0">No</option></select>
+<input type="text" name="Name_4in6_RemoteIpv6Address" id="ID_4in6_RemoteIpv6Address" VALUE="">
+</form></body></html>

@@ -82,6 +82,11 @@ type System struct {
 type Network struct {
 	Clients Lister[Client] `feature:"clients"`
 
+	// DDNS is dynamic DNS.
+	DDNS Reader[DynamicDNS] `feature:"ddns"`
+
+	DDNSStatus Reader[DynamicDNSStatus] `feature:"ddns status"`
+
 	LAN Reader[LAN] `feature:"lan"`
 
 	Leases Lister[StaticLease] `feature:"leases"`
@@ -95,7 +100,15 @@ type Network struct {
 
 	Traffic Lister[Traffic] `feature:"traffic"`
 
+	Tunnel Reader[Tunnel] `feature:"wan tunnel"`
+
+	TunnelStatus Reader[TunnelStatus] `feature:"wan tunnel status"`
+
 	WAN Lister[WAN] `feature:"wan"`
+
+	WANConnections Lister[WANConnection] `feature:"wan show"`
+
+	WANReconnect Action[WANReconnect, WANReconnected] `feature:"wan reconnect"`
 }
 
 type WiFi struct {

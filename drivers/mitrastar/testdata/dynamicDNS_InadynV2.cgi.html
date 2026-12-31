@@ -1,0 +1,27 @@
+<html><head><script>
+var enableIA = "";
+str = '';
+ document.getElementById("ResultID").innerHTML = str;
+ 
+ str = '';
+ document.getElementById("TimeID").innerHTML = str;
+ 
+ str = '' ;
+ document.getElementById("IPID").innerHTML = str;
+
+ str = '' ;
+ document.getElementById("IPv6ID").innerHTML = str;
+</script></head><body><form>
+<input type="hidden" name="ddnsFlag" value="">
+<input type="hidden" name="DyDNS_InterfaceSelect" value="ppp0">
+<input type="radio" id="DDNSRadio_Enable" name="DDNSRadio" value="1">
+<input type="radio" id="DDNSRadio_Disable" name="DDNSRadio" value="0" checked>
+<input type="radio" id="DDNS_IPv6_Radio_Enable" name="DDNS_IPv6_Radio" value="1" checked>
+<input type="radio" id="DDNS_IPv6_Radio_Disable" name="DDNS_IPv6_Radio" value="0">
+<select name="SERVICE_provider" id="SERVICE_provider"><option value="www.dyndns.org">www.dyndns.org</option><option value="www.zoneedit.com">www.zoneedit.com</option><option value="www.no-ip.com">www.no-ip.com</option></select>
+<INPUT TYPE="TEXT" id="sysDNSHost" NAME="sysDNSHost" VALUE="">
+<INPUT TYPE="TEXT" id="sysDNSUser" NAME="sysDNSUser" VALUE="">
+<input name="fake_username" id="fake_username" type="text"maxlength="64">
+<input name="fake_pass" id="fake_pass" type="password">
+<INPUT TYPE="PASSWORD" id="sysDNSPassword" NAME="sysDNSPassword" VALUE="">
+</form></body></html>

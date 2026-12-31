@@ -88,6 +88,11 @@ func run(t *testing.T, args ...string) (string, *fakeDriver, error) {
 
 func runOn(t *testing.T, d router.Driver, args ...string) (string, error) {
 	t.Helper()
+	return runWith(t, d, args...)
+}
+
+func runWith(t *testing.T, d router.Driver, args ...string) (string, error) {
+	t.Helper()
 	file := filepath.Join(t.TempDir(), "pw")
 	if err := os.WriteFile(file, []byte("from file\n"), 0o600); err != nil {
 		t.Fatal(err)

@@ -81,9 +81,10 @@ func TestStatus(t *testing.T) {
 
 func TestNetwork(t *testing.T) {
 	r := saved(t, nil)
+	up := true
 	equal(t, list(t, r.Network.WAN), []router.WAN{
-		{Name: "Internet", Enabled: true, Encapsulation: "PPPoE", VLAN: 6, NAT: true, IP: ip("203.0.113.1")},
-		{Name: "VoIP_interface", Enabled: true, Encapsulation: "IPoE", VLAN: 3, NAT: true, IP: ip("203.0.113.2")},
+		{Name: "Internet", Enabled: true, Up: &up, Encapsulation: "PPPoE", VLAN: 6, NAT: true, IP: ip("203.0.113.1")},
+		{Name: "VoIP_interface", Enabled: true, Up: &up, Encapsulation: "IPoE", VLAN: 3, NAT: true, IP: ip("203.0.113.2")},
 		{Name: "IPTV_interface", Enabled: true, Encapsulation: "IPoE", VLAN: 2, NAT: true, IP: ip("203.0.113.3")},
 	})
 	equal(t, get(t, r.Network.LAN), router.LAN{
@@ -172,6 +173,7 @@ type fakeRouter struct {
 	forms    *fakeForms
 	security *fakeSecurity
 	dialogs  *fakeDialogs
+	wan      *fakeWAN
 }
 
 const password = "s3cret"
@@ -189,6 +191,7 @@ func newFakeRouter(t testing.TB) *fakeRouter {
 		forms:    newFakeForms(t),
 		security: newFakeSecurity(t),
 		dialogs:  newFakeDialogs(t),
+		wan:      newFakeWAN(t),
 	}
 }
 
@@ -229,6 +232,8 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.security.serve(w, r)
 	case f.dialogs.serves(r.URL.Path):
 		f.dialogs.serve(w, r)
+	case f.wan.serves(r):
+		f.wan.serve(w, r)
 	default:
 		f.replace.WriteString(w, fixture(f.t, strings.TrimPrefix(r.URL.Path, "/cgi-bin/")+".html"))
 	}
@@ -282,6 +287,7 @@ var suite = drivertest.Suite{
 				f.forms.ignore = true
 				f.security.ignore = true
 				f.dialogs.ignore = true
+				f.wan.ignore = true
 			},
 		}
 	},
