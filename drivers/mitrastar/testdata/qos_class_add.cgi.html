@@ -1,0 +1,238 @@
+<script>
+var actionflag = "add";
+var wanifcnt = 0;
+</script>
+<form id="classSetup" name="classSetup" method="post">
+<span id="ClassConf_ClassSetup_Title">Class Configuration</span>
+<span id="Active_ClassSetup_Text">Active</span>
+<input type="checkbox" name="ClassActiveCheck" id="ClassActiveCheck" value="Active">
+<input type="hidden" name="ObjectIndex" id="ObjectIndex" value=1>
+<span id="ClassName_ClassSetup_Text">Class Name</span> :
+<input name="classNameTxt" id="classNameTxt" type="text" value="">
+<span id="ClassificationOrder_ClassSetup_Text">text </span>
+<select name="ClassOrderSel" id="ClassOrderSel">
+<option value="1">1</option>
+</select>
+<span id="CriteriaConf_ClassSetup_Title">Criteria Configuration</span>
+<span id="CriteriaConf_ClassSetup_Note">Use the configurations below to specify the characteristics of a data flow need to be managed by this QoS rule</span>
+<table>
+<tr>
+<td>
+<table>
+<tr><td colspan="6"><span id="Basic_ClassSetup_Text">Basic</span></td></tr>
+<tr>
+<td><input name="FromInterfaceActiveCheck" id="FromInterfaceActiveCheck" type="checkbox" value="Active" /></td>
+<td><spand id="FromInterface_ClassSetup_Text">From Interface</span></td>
+<td><select name="FromInterfaceSel" id="FromInterfaceSel"><option value="AllLAN">All LAN</option><option value="Local">Local</option><option value="InternetGatewayDevice.LANDevice.1.LANEthernetInterfaceConfig.1">LAN1</option><option value="InternetGatewayDevice.LANDevice.1.LANEthernetInterfaceConfig.2">LAN2</option><option value="InternetGatewayDevice.LANDevice.1.LANEthernetInterfaceConfig.3">LAN3</option><option value="InternetGatewayDevice.LANDevice.1.LANEthernetInterfaceConfig.4">LAN4</option><option value="AllWLAN">All WLAN</option></select></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><input name="EtherTypeActiveCheck" id="EtherTypeActiveCheck" type="checkbox" value="Active" /></td>
+<td><span id="EtherType_ClassSetup_Text">Ether Type</span></td>
+<td colspan="3"><select name="EtherSel" id="EtherSel">
+<option value="0" selected="selected">IP (0x0800)</option>
+<option value="1">ARP (0x0806)</option>
+<option value="2">text</option>
+<option value="3">PPPoE_DISC (0x8863)</option>
+<option value="4">PPPoE_SES (0x8864)</option>
+<option value="7">text</option>
+</select></td>
+<td></td>
+<td></td>
+</tr>
+<tr><td colspan="6"><span id="Source_ClassSetup_Title">Source</span></td></tr>
+<tr>
+<td><input type="checkbox" name="SrcMacActiveCheck" id="SrcMacActiveCheck" value="Active" /></td>
+<td><span id="Source_MACAddr_Text">MAC Address</span></td>
+<td><input name="SrcMACTxt" id="SrcMACTxt" type="text" value="" /> </td>
+<td><span id="Source_MACMask_Text">MAC Mask</span></td>
+<td><input name="SrcMACMaskTxt" id="SrcMACMaskTxt" type="text" value="" /></td>
+<td><input type="checkbox" name="SrcMACExcludeCheck" id="SrcMACExcludeCheck" value="Active" /></td>
+<td><span id="Source_MAC_Exclude_Text">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="SrcIPActiveCheck" id="SrcIPActiveCheck" value="Active" /></td>
+<td><span id="Source_IPAddr_Text">IP Address</span></td>
+<td><input type="text" name="SrcIPTxt" id="SrcIPTxt" value="" /></td>
+<td><span id="Source_IPSubnetMask_Text">IP Subnet Mask</span></td>
+<td><input name="SrcIPMaskTxt" id="SrcIPMaskTxt" type="text" value="" /></td>
+<td><input name="SrcIPExcludeCheck" id="SrcIPExcludeCheck" type="checkbox" value="Active" /></td>
+<td><span id="Source_IPExclude_Text">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="SrcIPv6ActiveCheck" id="SrcIPv6ActiveCheck" value="Active" /></td>
+<td><span id="Source_IPv6Addr_Text">IPv6 Address</span></td>
+<td><input type="text" name="SrcIPv6Txt" id="SrcIPv6Txt" value="" /></td>
+<td><span id="Source_IPv6Prefix_Text">Prefix length</span></td>
+<td><input name="SrcIPv6MaskTxt" id="SrcIPv6MaskTxt" type="text" value="" /></td>
+<td><input name="SrcIPv6ExcludeCheck" id="SrcIPv6ExcludeCheck" type="checkbox" value="Active" /></td>
+<td><span id="Source_IPv6Exclude_Text">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="SrcPortActiveCheck" id="SrcPortActiveCheck" value="Active"></td>
+<td><span id="Source_PortRange_Text">Port Range</span></td>
+<td colspan="3">
+<input type="text" name="SrcPortTxt" id="SrcPortTxt" value="" />
+~
+<input type="text" name="SrcPortRangeTxt" id="SrcPortRangeTxt" value="" />
+<span id="Source_PortRange_Note">text</span>
+</td>
+<td><input type="checkbox" name="SrcPortExcludeCheck" id="SrcPortExcludeCheck" value="Active" /></td>
+<td><span id="Source_PortExclude_Text">Exclude</span></td>
+</tr>
+<tr><td colspan="6"><span id="Destination_ClassSetup_Text">Destination</span></td></tr>
+<tr>
+<td><input type="checkbox" name="DestMacActiveCheck" id="DestMacActiveCheck" value="Active" /></td>
+<td><span id="Dest_MACAddr_ClassSetup">MAC Address</span></td>
+<td><input name="DestMACTxt" id="DestMACTxt" type="text" value="" /> </td>
+<td><span id="Dest_MACMask_ClassSetup">MAC Mask</span></td>
+<td><input name="DestMACMaskTxt" id="DestMACMaskTxt" type="text" value="" /></td>
+<td><input type="checkbox" name="DestMACExcludeCheck" id="DestMACExcludeCheck" value="Active" /></td>
+<td><span id="Dest_MACExclude_ClassSetup">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="DestIPActiveCheck" id="DestIPActiveCheck" value="Active" /></td>
+<td><span id="Dest_IPAddr_ClassSetup">IP Address</span></td>
+<td><input type="text" name="DestIPTxt" id="DestIPTxt" value="" /></td>
+<td><span id="Dest_IPSubnetMask_ClassSetup">IP Subnet Mask</span></td>
+<td><input name="DestIPMaskTxt" id="DestIPMaskTxt" type="text" value="" /></td>
+<td><input type="checkbox" name="DestIPExcludeCheck" id="DestIPExcludeCheck" value="Active" /></td>
+<td><span id="Dest_IPExclude_ClassSetup">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="DestIPv6ActiveCheck" id="DestIPv6ActiveCheck" value="Active" /></td>
+<td><span id="Dest_IPv6Addr_ClassSetup">IPv6 Address</span></td>
+<td><input type="text" name="DestIPv6Txt" id="DestIPv6Txt" value="" /></td>
+<td><span id="Dest_IPv6SubnetMask_ClassSetup">Prefix length</span></td>
+<td><input name="DestIPv6MaskTxt" id="DestIPv6MaskTxt" type="text" value="" /></td>
+<td><input type="checkbox" name="DestIPv6ExcludeCheck" id="DestIPv6ExcludeCheck" value="Active" /></td>
+<td><span id="Dest_IPv6Exclude_ClassSetup">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="DestPortActiveCheck" id="DestPortActiveCheck" value="Active" /></td>
+<td><span id="Dest_PortRange_ClassSetup">Port Range</span></td>
+<td colspan="3">
+<input type="text" name="DestPortTxt" id="DestPortTxt" value="" />
+~
+<input type="text" name="DestPortRangeTxt" id="DestPortRangeTxt" value="" />
+<span id="Dest_PortRange_Note">text</span>
+</td>
+<td><input type="checkbox" name="DestPortExcludeCheck" id="DestPortExcludeCheck" value="Active" /></td>
+<td><span id="Dest_PortExclude_ClassSetup">Exclude</span></td>
+</tr>
+<tr><td colspan="6"><span id="Others_ClassSetup_Text">Others</span></td></tr>
+<tr>
+<td><input type="checkbox" name="EthPriActiveCheck" id="EthPriActiveCheck" value="Active" /></td>
+<td><span id="8021P_ClassSetup_Text">text</span></td>
+<td colspan="3">
+<select name="EthPriSel" id="EthPriSel">
+<option value="0">0 BE</option>
+<option value="1">1 BK</option>
+<option value="2">2 SPARE</option>
+<option value="3">3 EE</option>
+<option value="4">4 CL</option>
+<option value="5">5 VI</option>
+<option value="6">6 VO</option>
+<option value="7">7 NC</option>
+</select>
+</td>
+<td><input type="checkbox" name="EthPriExcludeCheck" id="EthPriExcludeCheck" value="Active" /></td>
+<td><span id="8021P_Exclude_ClassSetup">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="VLANIDActiveCheck" id="VLANIDActiveCheck" value="Active" /></td>
+<td><span id="VLANID_ClassSetup_Text">VLAN ID</span></td>
+<td colspan="3">
+<input name="VLANIDTxt" id="VLANIDTxt" type="text" value="">
+<span id="VLANID_Range_ClassSetup">text</span>
+</td>
+<td><input type="checkbox" name="VLANIDExcludeCheck" id="VLANIDExcludeCheck" value="Active"></td>
+<td><span id="VLANID_Exclude_ClassSetup">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="IPProtoActiveCheck" id="IPProtoActiveCheck" value="Active" /></td>
+<td><span id="IPProtocol_ClassSetup_Text">IP Protocol</span></td>
+<td colspan="3">
+<select name="ProtoSel" id="ProtoSel">
+<option value="6">TCP</option>
+<option value ="17">UDP</option>
+<option value ="-1">User defined</option>
+</select>
+<input type="text" name="UserDefinedProtoTxt" id="UserDefinedProtoTxt" value="" />
+</td>
+<td><input type="checkbox" name="ProtoExcludeCheck" id="ProtoExcludeCheck" value="Active" /></td>
+<td><span id="IPProtocol_Exclude_ClassSetup">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="IPLengthActiveCheck" id="IPLengthActiveCheck" value="Active" /></td>
+<td><span id="IPPacketLength_ClassSetup_Text">IP Packet Length</span></td>
+<td colspan="3">
+<input name="IPLengthMinTxt" id="IPLengthMinTxt" type="text" value="" />
+~
+<input name="IPLengthMaxTxt" id="IPLengthMaxTxt" type="text" value="" />
+<span id="IPPacketLength_Range_ClassSetup">text</span>
+</td>
+<td><input type="checkbox" name="IpLengthExcludeCheck" id="IpLengthExcludeCheck" value="Active" /></td>
+<td><span id="IPPacketLength_Exclude_ClassSetup">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="DSCPActiveCheck" id="DSCPActiveCheck" value="Active" /></td>
+<td><span id="DSCP_ClassSetup_Text">DSCP</span></td>
+<td colspan="3">
+<input name="DSCPTxt" id="DSCPTxt" type="text" value="" />
+~
+<input name="DSCPRangeTxt" id="DSCPRangeTxt" type="text" value="" />
+<span id="DSCP_Range_ClassSetup">text</span>
+</td>
+<td><input type="checkbox" name="DSCPExcludeCheck" id="DSCPExcludeCheck" value="Active"></td>
+<td><span id="DSCP_Exclude_ClassSetup">Exclude</span></td>
+</tr>
+<tr>
+<td><input type="checkbox" name="TCPACKActiveCheck" id="TCPACKActiveCheck" value="Active" /></td>
+<td><span id="TCPACK_ClassSetup_Text">text</span></td>
+<td colspan="3"></td>
+<td><input type="checkbox" name="TCPACKExcludeCheck" id="TCPACKExcludeCheck" value="Active" /></td>
+<td><span id="TCPACK_Exclude_ClassSetup">Exclude</span></td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+Packet Modification
+DSCP Mark :
+<select name="dscpMarkSel" id="dscpMarkSel">
+<option value="-1">Unchange</option>
+<option value="0">Mark</option>
+</select>
+<input type="text" name="dscpValTxt" id="dscpValTxt" value="">
+text
+text
+<select name="VlanSel" id="VlanSel">
+<option value="-1">Unchange</option>
+<option value="1">Add</option>
+<option value="2">Remark</option>
+<option value="3">Remove</option>
+</select>
+text Mark :
+<select name="EthPriMarkSelect" id="EthPriMarkSelect">
+<option value="-1">Unchange</option>
+<option value="0">0 BE</option>
+<option value="1">1 BK</option>
+<option value="2">2 SPARE</option>
+<option value="3">3 EE</option>
+<option value="4">4 CL</option>
+<option value="5">5 VI</option>
+<option value="6">6 VO</option>
+<option value="7">7 NC</option>
+</select>
+VLAN ID :
+<input type="text" name="vlanValTxt" id="vlanValTxt" value="">
+text
+Outgoing Queue Selection
+To Queue :
+<select id="ToQueueSel" name="ToQueueSel" id="ToQueueSel">
+</select>
+</form>
