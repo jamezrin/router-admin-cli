@@ -90,6 +90,10 @@ router-admin completion powershell | Out-String | Invoke-Expression
 | `logs` | System log, filtered by `--level` or `--category` |
 | `ports`, `ports triggers` | Port forwarding rules, marking those made by UPnP; port triggers |
 | `upnp`, `dmz`, `nat`, `nat sip-alg` | UPnP; the DMZ host; NAT loopback; SIP ALG |
+| `ports ipv6` | Ports of devices open over IPv6 |
+| `firewall`, `firewall policies`, `firewall dos` | Firewall, what it does by default, protection against floods |
+| `firewall filters` | Devices blocked or allowed by MAC address |
+| `parental` | Times at which devices are blocked |
 | `features` | What this program can do with your router; the limits too with `--json` |
 | `extra` | Features that only some routers have |
 | `wifi radios`, `wifi networks`, `wifi stations` | WiFi details, never the keys |
@@ -176,6 +180,27 @@ enough for that: it needs `--allow-disconnect` too.
 | `voip speed-dial set <key> <number>` | Sets a key, with an optional `--name` |
 | `voip speed-dial rm <key>`, `voip speed-dial clear` | Empties one key, or all |
 | `voip phone set` | Changes the `--region`, which restarts the router, or the `--call-service` |
+
+### Changing security settings
+
+| Command | Does |
+|---|---|
+| `firewall on`, `firewall off` | Turns the firewall on or off |
+| `firewall dos on`, `firewall dos off` | Turns the protection against floods on or off |
+| `firewall dos limits` | Changes its limits (`--tcp`, `--udp`, `--icmp`, `--icmp-redirect`, `--log`) |
+| `firewall filters add --mac <mac>` | Adds a device to the list, which can also be changed with `edit`, `enable`, `disable` and `rm` |
+| `firewall filters mode off\|deny\|allow` | Ignores the list, blocks its devices, or blocks all the others |
+| `parental add` | Blocks a device at certain times (`--device`, `--days`, `--from`, `--to`, `--name`) |
+| `parental rm <rule>` | Removes a rule |
+| `ports ipv6 add` | Opens a port of a device over IPv6 (`--name`, `--target`, `--port`, `--protocol`), also with `edit`, `enable`, `disable` and `rm` |
+
+Changes that expose your network or may block your own computer say so before
+asking. MitraStar routers have some limits of their own:
+
+- The filter mode is saved together with a filter, so add one first. They refuse
+  the `allow` mode unless your own computer is in the list.
+- A parental control rule cannot be edited, nor go past midnight: use one rule
+  until 23:59 and another from 00:00.
 
 ### Extra features
 

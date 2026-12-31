@@ -35,6 +35,13 @@ func newRouter(d device, closer io.Closer) *router.Router {
 	r.Network.StaticDHCP = staticDHCPSwitch{d.writer("leases switch")}
 	r.Network.Traffic = router.ListerFunc[router.Traffic](d.traffic)
 	r.Network.WAN = router.ListerFunc[router.WAN](d.wan)
+	r.Security.DoS = dosProtection{d.writer("firewall dos")}
+	r.Security.Firewall = firewallSwitch{d.writer("firewall")}
+	r.Security.IPv6Ports = ipv6PortEditor{d.writer("ports ipv6")}
+	r.Security.MACFilterMode = macFilterMode{d.writer("firewall filters mode")}
+	r.Security.MACFilters = macFilterEditor{d.writer("firewall filters")}
+	r.Security.Parental = parentalEditor{d.writer("parental")}
+	r.Security.Policies = router.ListerFunc[router.FirewallPolicy](d.firewallPolicies)
 	r.System.Log = categoryLog{d.writer("logs")}
 	r.System.Remote = remoteEditor{d.writer("remote")}
 	r.System.RemoteSwitch = remoteSwitch{d.writer("remote switch")}

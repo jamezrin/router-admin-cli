@@ -24,6 +24,8 @@ type Router struct {
 	NAT     NAT
 	VoIP    VoIP
 
+	Security Security
+
 	// Extensions are the features that only this family of routers has.
 	Extensions []Extension
 
@@ -97,6 +99,22 @@ type VoIP struct {
 	SpeedDial Lister[SpeedDial] `feature:"voip speed-dial"`
 
 	Status Reader[VoIPStatus] `feature:"voip"`
+}
+
+type Security struct {
+	DoS Reader[DoSProtection] `feature:"firewall dos"`
+
+	Firewall Reader[Firewall] `feature:"firewall"`
+
+	IPv6Ports Lister[IPv6Port] `feature:"ports ipv6"`
+
+	MACFilterMode Reader[MACFilterMode] `feature:"firewall filters mode"`
+
+	MACFilters Lister[MACFilter] `feature:"firewall filters"`
+
+	Parental Lister[ParentalRule] `feature:"parental"`
+
+	Policies Lister[FirewallPolicy] `feature:"firewall policies"`
 }
 
 // Reader reads a single value, such as the LAN settings.

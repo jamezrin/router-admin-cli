@@ -22,7 +22,8 @@ type fakeDriver struct {
 	leases   *fakeLeases // nil makes leases read-only
 	extra    []router.Extension
 	// extend adds features to the router. Optional.
-	extend func(*router.Router)
+	extend   func(*router.Router)
+	security router.Security
 }
 
 func (d *fakeDriver) List(context.Context) ([]router.PortForward, error) { return d.rules, nil }
@@ -62,6 +63,7 @@ func (d *fakeDriver) Open(_ context.Context, _ string, c router.Credentials) (*r
 		},
 		Extensions: d.extra,
 		Closer:     d,
+		Security:   d.security,
 	}
 	if d.rules != nil {
 		r.NAT.Forwards = d
