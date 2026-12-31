@@ -14,25 +14,24 @@ import (
 	"github.com/jamezrin/router-admin-cli/router"
 )
 
-// session logs in, runs f and logs out. The context given to f has the
-// command's timeout.
-func (a *app) session(cmd *cobra.Command, f func(context.Context, *router.Router) error) error {
+// connect logs in to t with the password for the router that answers, runs f and
+// logs out. The context given to f has the command's timeout.
+func (a *app) connect(cmd *cobra.Command, t target, password func(router.Identity) (string, error), f func(context.Context, *router.Router) error) error {
 	ctx, cancel := context.WithTimeout(cmd.Context(), a.timeout)
 	defer cancel()
-	base := baseURL(a.host)
-	d, _, err := router.Detect(ctx, a.drivers, base)
-	if err != nil {
-		return fmt.Errorf("%s: %w", a.host, err)
-	}
-	password, err := a.password(cmd.Context(), cmd.ErrOrStderr())
+	d, id, err := a.detect(ctx, t)
 	if err != nil {
 		return err
 	}
-	a.sessionPassword = password
+	p, err := password(id)
+	if err != nil {
+		return err
+	}
+	a.sessionPassword = p
 	// Time spent typing the password does not count.
 	ctx, cancel = context.WithTimeout(cmd.Context(), a.timeout)
 	defer cancel()
-	r, err := d.Open(ctx, base, router.Credentials{Password: password})
+	r, err := d.Open(ctx, t.Address, router.Credentials{Username: t.Username, Password: p})
 	if err != nil {
 		return err
 	}
@@ -55,7 +54,7 @@ func (a *app) password(ctx context.Context, prompt io.Writer) (string, error) {
 		return p, nil
 	}
 	if !interactive() {
-		return "", fmt.Errorf("no password: use --password-file or %s", envPassword)
+		return "", fmt.Errorf("no password: use --password-file, %s or, from a terminal, router-admin login", envPassword)
 	}
 	p, err := readHidden(ctx, prompt, "Router password: ")
 	if err != nil {

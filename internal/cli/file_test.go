@@ -11,14 +11,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/jamezrin/router-admin-cli/internal/wait"
 	"github.com/jamezrin/router-admin-cli/router"
 )
-
-func TestMain(m *testing.M) {
-	wait.Sleep = wait.NoSleep
-	os.Exit(m.Run())
-}
 
 type fakeBackup struct {
 	fail bool
@@ -180,11 +174,11 @@ func TestRunAction(t *testing.T) {
 	build := func(a *app) *cobra.Command {
 		var w writeFlags
 		cmd := &cobra.Command{Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
-			return runAction(a, cmd, w, action[target, reply]{
-				pick:     func(*router.Router) router.Action[target, reply] { return p },
-				describe: func(in target) string { return "ping " + in.Host },
+			return runAction(a, cmd, w, action[targetInput, reply]{
+				pick:     func(*router.Router) router.Action[targetInput, reply] { return p },
+				describe: func(in targetInput) string { return "ping " + in.Host },
 				show:     func(r reply) string { return "reply" },
-			}, target{args[0]})
+			}, targetInput{args[0]})
 		}}
 		w.registerUntested(cmd)
 		return cmd

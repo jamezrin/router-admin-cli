@@ -18,6 +18,7 @@ const (
 
 type app struct {
 	drivers      []router.Driver
+	router       string
 	host         string
 	passwordFile string
 	json         bool
@@ -35,7 +36,9 @@ func New(drivers []router.Driver) *cobra.Command {
 		Version: version(),
 		Short:   "Use your home router's admin panel from the terminal",
 		Long: "Use your home router's admin panel from the terminal.\n\n" +
-			"The password comes from --password-file, " + envPassword + " or a prompt, in that order.\n" +
+			"The router is the one given with --router, --host or " + envHost + ", in that order, or else\n" +
+			"the one saved by login without a name. The password comes from --password-file,\n" +
+			envPassword + ", the system keyring if login saved it, or a prompt, in that order.\n" +
 			"Commands that change the router ask first, and accept --dry-run.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -45,6 +48,7 @@ func New(drivers []router.Driver) *cobra.Command {
 		host = defaultHost
 	}
 	f := root.PersistentFlags()
+	f.StringVar(&a.router, "router", "", "name of a router saved with login")
 	f.StringVar(&a.host, "host", host, "router address or URL (env "+envHost+")")
 	f.StringVar(&a.passwordFile, "password-file", "", "read the password from this file")
 	f.BoolVar(&a.json, "json", false, "print JSON")
@@ -65,6 +69,8 @@ func New(drivers []router.Driver) *cobra.Command {
 		a.firmwareCmd(),
 		a.lanCmd(),
 		a.leasesCmd(),
+		a.loginCmd(),
+		a.logoutCmd(),
 		a.logsCmd(),
 		a.natCmd(),
 		a.parentalCmd(),
