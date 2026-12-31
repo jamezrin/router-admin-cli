@@ -5,12 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"time"
+
+	"github.com/jamezrin/router-admin-cli/internal/wait"
 )
 
 var (
 	// ErrReadOnly means a feature can be read but not changed on this router.
 	ErrReadOnly = errors.New("read-only on this router")
+	// ErrUntested means that changes were never tried on this model and
+	// firmware. It is also an ErrReadOnly.
+	ErrUntested = fmt.Errorf("%w: changing it was never tried on this model and firmware", ErrReadOnly)
 	// ErrStale means the router's settings changed since they were read.
 	ErrStale = errors.New("the router's settings changed in the meantime; nothing was written")
 	// ErrUnverified means the settings read back after a write are not the
@@ -23,6 +29,9 @@ var (
 type Edit[T any] struct {
 	Before *T `json:"before"`
 	After  *T `json:"after"`
+	// At is the position of After in an Ordered list once the edit is done,
+	// from 0. By default After takes the place of Before, or goes last.
+	At *int `json:"at,omitempty"`
 }
 
 // Editor is a list that can be changed. Use Save rather than calling Apply, so
@@ -39,7 +48,8 @@ type Setting[T any] interface {
 	Writer[T]
 }
 
-// Writer makes changes to a feature.
+// Writer makes changes to a feature. It may also implement Tester, Limiter,
+// Impacter, Reopener and Ordered.
 type Writer[T any] interface {
 	// Check reports why the router would refuse e. It never writes.
 	Check(ctx context.Context, e Edit[T]) error
@@ -47,6 +57,14 @@ type Writer[T any] interface {
 	// longer what the router has, and must not retry a write.
 	Apply(ctx context.Context, e Edit[T]) error
 }
+
+// Tester is implemented by writers and actions that may not have been tried on
+// the router's model and firmware.
+type Tester interface{ Tested() bool }
+
+// Ordered is implemented by editors of lists whose order matters, such as
+// firewall rules. Save then also verifies the order.
+type Ordered interface{ Ordered() }
 
 // Item is an element of an editable list.
 type Item[T any] interface {
@@ -56,36 +74,30 @@ type Item[T any] interface {
 	WithoutID() T
 }
 
-// Editable returns l as an Editor, or ErrReadOnly or ErrUnsupported.
-func Editable[T any](l Lister[T]) (Editor[T], error) {
-	if l == nil {
-		return nil, ErrUnsupported
+// Editable returns l as an Editor, or ErrReadOnly or ErrUnsupported. With
+// ErrUntested it returns the Editor too, for users who accept the risk.
+func Editable[T any](l Lister[T]) (Editor[T], error) { return writable[Editor[T]](l) }
+
+// Changeable is like Editable for a Setting.
+func Changeable[T any](r Reader[T]) (Setting[T], error) { return writable[Setting[T]](r) }
+
+func writable[W any](feature any) (W, error) {
+	w, ok := feature.(W)
+	switch {
+	case feature == nil:
+		return w, ErrUnsupported
+	case !ok:
+		return w, ErrReadOnly
+	case !tested(feature):
+		return w, ErrUntested
 	}
-	e, ok := l.(Editor[T])
-	if !ok {
-		return nil, ErrReadOnly
-	}
-	return e, nil
+	return w, nil
 }
 
-// Changeable returns r as a Setting, or ErrReadOnly or ErrUnsupported.
-func Changeable[T any](r Reader[T]) (Setting[T], error) {
-	if r == nil {
-		return nil, ErrUnsupported
-	}
-	s, ok := r.(Setting[T])
-	if !ok {
-		return nil, ErrReadOnly
-	}
-	return s, nil
+func tested(feature any) bool {
+	t, ok := feature.(Tester)
+	return !ok || t.Tested()
 }
-
-// writeTimeout bounds a write and its verification.
-const writeTimeout = 45 * time.Second
-
-// verifyDelays are the waits before each attempt to verify a write, as routers
-// may take a few seconds to apply one.
-var verifyDelays = []time.Duration{0, time.Second, 2 * time.Second, 4 * time.Second}
 
 // Save checks and applies e, then reads the list back to confirm that e and
 // nothing else changed. Once the write starts, cancelling ctx does not stop it.
@@ -94,38 +106,87 @@ func Save[T Item[T]](ctx context.Context, ed Editor[T], e Edit[T]) error {
 	if err != nil {
 		return err
 	}
-	want := expected(before, e)
-	return write(ctx, ed, e, func(ctx context.Context) (bool, error) {
+	if err := ed.Check(ctx, e); err != nil {
+		return err
+	}
+	_, ordered := ed.(Ordered)
+	want, err := expected(before, e, ordered)
+	if err != nil {
+		return err
+	}
+	return write(ctx, ed, e, func(ctx context.Context) error { return ed.Apply(ctx, e) }, func(ctx context.Context) (bool, error) {
 		after, err := ed.List(ctx)
-		return sameItems(want, count(after)), err
+		return sameItems(want, withoutIDs(after), ordered), err
 	})
 }
 
 // SaveSetting checks and applies e, then reads the setting back to confirm it.
 // Once the write starts, cancelling ctx does not stop it.
 func SaveSetting[T any](ctx context.Context, s Setting[T], e Edit[T]) error {
-	return write(ctx, s, e, func(ctx context.Context) (bool, error) {
+	if err := s.Check(ctx, e); err != nil {
+		return err
+	}
+	return write(ctx, s, e, func(ctx context.Context) error { return s.Apply(ctx, e) }, func(ctx context.Context) (bool, error) {
 		after, err := s.Get(ctx)
-		return err == nil && reflect.DeepEqual(after, *e.After), err
+		return err == nil && matches(*e.After, after), err
 	})
 }
 
-// write checks and applies e once, then waits until verify succeeds.
-func write[T any](ctx context.Context, w Writer[T], e Edit[T], verify func(context.Context) (bool, error)) error {
-	if err := w.Check(ctx, e); err != nil {
+// writeTimeout bounds a write, and then its verification.
+const writeTimeout = 45 * time.Second
+
+// verifyDelays are the waits before each attempt to verify a write, as routers
+// may take a few seconds to apply one.
+var verifyDelays = []time.Duration{0, time.Second, 2 * time.Second, 4 * time.Second}
+
+// write sends a checked change once and waits until verify succeeds, logging in
+// again if the change ends the session. w is the writer or action, and verify is
+// nil if there is nothing to read back.
+func write[C any](ctx context.Context, w any, change C, send func(context.Context) error, verify verifyFunc) error {
+	impact, err := impactOf(ctx, w, change)
+	if err != nil {
 		return err
+	}
+	limit := writeTimeout
+	session, ok := w.(Reopener)
+	if impact.Reconnect != nil {
+		if !ok {
+			return fmt.Errorf("driver bug: %T ends the session but cannot log in again", w)
+		}
+		limit = max(limit, impact.Reconnect.Timeout)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+
+	detached, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
 	defer cancel()
-	if err := w.Apply(ctx, e); err != nil {
-		return err
+	sent := send(detached)
+	if sent != nil && !errors.Is(sent, ErrInterrupted) {
+		return sent
 	}
+	switch {
+	case impact.Final:
+		return nil
+	case impact.Reconnect != nil:
+		return reconnect(ctx, session, *impact.Reconnect, verify)
+	case verify == nil:
+		return sent
+	}
+	if err := confirm(context.WithoutCancel(ctx), verify); err != nil {
+		return errors.Join(err, sent)
+	}
+	return nil
+}
+
+func confirm(ctx context.Context, verify verifyFunc) error {
+	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
+	defer cancel()
 	var err error
 	for _, d := range verifyDelays {
-		time.Sleep(d)
+		if err = wait.Sleep(ctx, d); err != nil {
+			break
+		}
 		var ok bool
 		if ok, err = verify(ctx); err == nil && ok {
 			return nil
@@ -137,36 +198,65 @@ func write[T any](ctx context.Context, w Writer[T], e Edit[T], verify func(conte
 	return ErrUnverified
 }
 
-// expected counts the items that should exist once e is applied to list.
-func expected[T Item[T]](list []T, e Edit[T]) map[T]int {
-	n := count(list)
+// expected returns the items that should exist once e is applied to list.
+func expected[T Item[T]](list []T, e Edit[T], ordered bool) ([]T, error) {
+	if e.At != nil && !ordered {
+		return nil, errors.New("the order of this list cannot be changed")
+	}
+	want, at := withoutIDs(list), len(list)
 	if e.Before != nil {
-		n[(*e.Before).WithoutID()]--
+		if at = slices.Index(list, *e.Before); at < 0 {
+			return nil, ErrStale
+		}
+		want = slices.Delete(want, at, at+1)
 	}
-	if e.After != nil {
-		n[(*e.After).WithoutID()]++
+	if e.After == nil {
+		return want, nil
 	}
-	return n
-}
-
-func count[T Item[T]](list []T) map[T]int {
-	n := map[T]int{}
-	for _, v := range list {
-		n[v.WithoutID()]++
-	}
-	return n
-}
-
-func sameItems[T comparable](a, b map[T]int) bool {
-	for v, n := range a {
-		if b[v] != n {
-			return false
+	if e.At != nil {
+		if at = *e.At; at < 0 || at > len(want) {
+			return nil, fmt.Errorf("the list has no position %d", at)
 		}
 	}
-	for v, n := range b {
-		if a[v] != n {
-			return false
-		}
+	return slices.Insert(want, at, (*e.After).WithoutID()), nil
+}
+
+func withoutIDs[T Item[T]](list []T) []T {
+	out := make([]T, len(list))
+	for i, v := range list {
+		out[i] = v.WithoutID()
 	}
-	return true
+	return out
+}
+
+func sameItems[T comparable](want, got []T, ordered bool) bool {
+	if len(want) != len(got) {
+		return false
+	}
+	if ordered {
+		return matches(want, got)
+	}
+	// Pair equal items first, so that a hidden secret, which matches any other,
+	// does not take the place of an exact match.
+	got = slices.Clone(got)
+	for _, same := range []func(a, b T) bool{
+		func(a, b T) bool { return a == b },
+		func(a, b T) bool { return matches(a, b) },
+	} {
+		var left []T
+		for _, w := range want {
+			if i := slices.IndexFunc(got, func(g T) bool { return same(w, g) }); i >= 0 {
+				got = slices.Delete(got, i, i+1)
+			} else {
+				left = append(left, w)
+			}
+		}
+		want = left
+	}
+	return len(want) == 0
+}
+
+// unchanged reports whether e has no effect.
+func (e Edit[T]) unchanged() bool {
+	return e.Before != nil && e.After != nil && e.At == nil && reflect.DeepEqual(*e.Before, *e.After)
 }

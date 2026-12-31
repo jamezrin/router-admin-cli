@@ -1,7 +1,7 @@
 // Package drivertest checks that a driver keeps the promises that every driver
 // makes, whatever its protocol. A driver's tests provide a Fake that imitates
-// the router, and call Run, plus RunEditor or RunSetting for each feature that
-// can be changed.
+// the router, and call Run, plus RunEditor, RunSetting or RunAction for each
+// feature that changes something.
 package drivertest
 
 import (
@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"reflect"
 	"slices"
 	"sync"
@@ -37,8 +38,11 @@ type Fake struct {
 	http.Handler
 	// Kind classifies a request. It must leave the body readable by Handler.
 	Kind func(*http.Request) Kind
-	// Expire ends the session.
+	// Expire ends the session for good.
 	Expire func()
+	// EndSession ends the session, but logging in again works, as after a
+	// reboot. It may be nil if the driver has no router.Reopener.
+	EndSession func()
 	// IgnoreWrites makes the router accept writes without applying them. It may
 	// be nil if the driver has no writes.
 	IgnoreWrites func()
@@ -71,6 +75,7 @@ var checks = []check{
 	{"unrecognised pages are errors", checkUnrecognisedPages},
 	{"reports an expired session", checkExpired},
 	{"close logs out", checkClose},
+	{"logs in again", checkReopen},
 }
 
 // Run checks the promises about sessions and reading.
@@ -172,13 +177,40 @@ func checkClose(t testing.TB, s Suite) {
 	}
 }
 
-// feature is something a router can read.
-type feature struct {
-	name string
-	read func(context.Context) error
+// checkReopen applies to drivers with changes that end the session.
+func checkReopen(t testing.TB, s Suite) {
+	srv, r := s.open(t)
+	all := features(t, r)
+	i := slices.IndexFunc(all, func(f feature) bool { return f.reopener != nil })
+	if i < 0 {
+		return
+	}
+	if srv.fake.EndSession == nil {
+		t.Fatal("the driver can log in again, so Fake needs EndSession")
+	}
+	srv.locked(srv.fake.EndSession)
+	if err := all[i].reopener.Reopen(t.Context(), netip.Addr{}); err != nil {
+		t.Fatal(err)
+	}
+	if n := srv.count(Login); n != 1 {
+		t.Errorf("logged in %d times, want 1", n)
+	}
+	for _, f := range all {
+		if err := f.read(t.Context()); err != nil {
+			t.Errorf("%s: %v", f.name, err)
+		}
+	}
+	srv.wantWrites(t, 0)
 }
 
-// features finds the readers and listers of r by reflection, so that a new
+// feature is something a router can read.
+type feature struct {
+	name     string
+	read     func(context.Context) error
+	reopener router.Reopener // nil if it cannot log in again
+}
+
+// features finds the readers and listers of r and its extensions, so that a new
 // feature cannot be forgotten.
 func features(t testing.TB, r *router.Router) []feature {
 	t.Helper()
@@ -197,15 +229,25 @@ func features(t testing.TB, r *router.Router) []feature {
 			for _, method := range []string{"Get", "List"} {
 				if _, ok := v.Type().MethodByName(method); ok {
 					read := v.MethodByName(method)
+					reopener, _ := v.Interface().(router.Reopener)
 					out = append(out, feature{name[1:], func(ctx context.Context) error {
 						err, _ := read.Call([]reflect.Value{reflect.ValueOf(ctx)})[1].Interface().(error)
 						return err
-					}})
+					}, reopener})
 				}
 			}
 		}
 	}
 	walk("", reflect.ValueOf(r).Elem())
+	for _, x := range r.Extensions {
+		if x.Shape != router.ShapeAction {
+			reopener, _ := x.Unwrap().(router.Reopener)
+			out = append(out, feature{"extra " + x.Name, func(ctx context.Context) error {
+				_, err := x.Read(ctx)
+				return err
+			}, reopener})
+		}
+	}
 	if len(out) == 0 {
 		t.Fatal("the router has no features")
 	}

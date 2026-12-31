@@ -8,12 +8,20 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
+	"os"
 	"runtime"
 	"slices"
 	"testing"
 
+	"github.com/jamezrin/router-admin-cli/internal/wait"
 	"github.com/jamezrin/router-admin-cli/router"
 )
+
+func TestMain(m *testing.M) {
+	wait.Sleep = wait.NoSleep
+	os.Exit(m.Run())
+}
 
 // toy is a driver for a minimal router, which stores its leases as JSON. A bug
 // makes it break one promise.
@@ -49,7 +57,14 @@ func (d toy) Open(ctx context.Context, baseURL string, cr router.Credentials) (*
 	if err != nil {
 		return nil, router.ErrBadPassword
 	}
-	return &router.Router{Network: router.Network{Leases: c}, Closer: c}, nil
+	return &router.Router{
+		Network: router.Network{Leases: c},
+		Extensions: []router.Extension{
+			router.ExtendEditor("accounts", "Ordered, with secrets that are not sent back", toyAccounts{c}),
+			router.ExtendAction("restart", "Ends the session", toyRestart{c}),
+		},
+		Closer: c,
+	}, nil
 }
 
 type toySession struct{ bug, url string }
@@ -139,21 +154,127 @@ func (c toySession) Apply(ctx context.Context, e router.Edit[router.StaticLease]
 	return err
 }
 
+// Reopen implements router.Reopener.
+func (c toySession) Reopen(ctx context.Context, _ netip.Addr) error {
+	if c.bug == "does not log in again" {
+		return nil
+	}
+	_, err := c.send(ctx, "POST", "/login", []byte("s3cret"))
+	return err
+}
+
+type account struct {
+	User string        `json:"user"`
+	Key  router.Secret `json:"-"`
+}
+
+func (a account) WithoutID() account { return a }
+
+// toyAccounts is a list whose order matters. The router does not tell the keys.
+type toyAccounts struct{ toySession }
+
+func (toyAccounts) Ordered() {}
+
+func (c toyAccounts) List(ctx context.Context) ([]account, error) {
+	b, err := c.send(ctx, "GET", "/accounts", nil)
+	if err != nil {
+		return nil, err
+	}
+	var l []account
+	err = json.Unmarshal(b, &l)
+	for i := range l {
+		l[i].Key = router.HiddenSecret()
+	}
+	return l, err
+}
+
+func (c toyAccounts) Check(ctx context.Context, e router.Edit[account]) error {
+	l, err := c.List(ctx)
+	if err == nil && e.Before != nil && !slices.Contains(l, *e.Before) {
+		return router.ErrStale
+	}
+	return err
+}
+
+func (c toyAccounts) Apply(ctx context.Context, e router.Edit[account]) error {
+	if err := c.Check(ctx, e); err != nil {
+		return err
+	}
+	l, err := c.List(ctx)
+	if err != nil {
+		return err
+	}
+	at := len(l)
+	if e.Before != nil {
+		at = slices.Index(l, *e.Before)
+		l = slices.Delete(l, at, at+1)
+	}
+	if e.At != nil {
+		at = *e.At
+	}
+	if c.bug == "ignores the order" {
+		at = len(l)
+	}
+	if e.After != nil {
+		l = slices.Insert(l, at, *e.After)
+	}
+	b, err := json.Marshal(l)
+	if err != nil {
+		return err
+	}
+	_, err = c.send(ctx, "POST", "/accounts", b)
+	return err
+}
+
+type toyRestart struct{ toySession }
+
+func (toyRestart) Impact(context.Context, restart) (router.Impact, error) {
+	return router.Impact{Warning: "it restarts", Reconnect: &router.Reconnect{}}, nil
+}
+
+type restart struct {
+	Seconds int `json:"seconds"`
+}
+
+func (c toyRestart) Check(_ context.Context, in restart) error {
+	if in.Seconds < 0 && c.bug != "accepts invalid input" {
+		return errors.New("seconds must be positive")
+	}
+	return nil
+}
+
+func (c toyRestart) Run(ctx context.Context, _ restart, _ func(router.None)) error {
+	_, err := c.send(ctx, "POST", "/restart", nil)
+	if err != nil && c.bug == "runs again" {
+		_, err = c.send(ctx, "POST", "/restart", nil)
+	}
+	return err
+}
+
 func newToyRouter(testing.TB) Fake {
 	leases, _ := json.Marshal([]router.StaticLease{first})
-	expired, ignore := false, false
+	expired, ended, ignore := false, false, false
+	accounts := map[string]string{"/accounts": `[{"user":"ann"},{"user":"bob"}]`}
 	return Fake{
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			body, _ := io.ReadAll(r.Body)
 			switch {
 			case r.URL.Path == "/":
 				fmt.Fprint(w, "Toy")
-			case expired, r.URL.Path == "/login" && string(body) != "s3cret":
+			case r.URL.Path == "/login" && string(body) == "s3cret" && !expired:
+				ended = false
+			case expired, ended, r.URL.Path == "/login" && string(body) != "s3cret":
 				w.WriteHeader(http.StatusUnauthorized)
 			case r.URL.Path == "/leases" && r.Method == "GET":
 				w.Write(leases)
 			case r.URL.Path == "/leases" && !ignore:
 				leases = body
+			case r.URL.Path == "/accounts" && r.Method == "GET":
+				fmt.Fprint(w, accounts[r.URL.Path])
+			case r.URL.Path == "/accounts" && !ignore:
+				accounts[r.URL.Path] = string(body)
+			case r.URL.Path == "/restart":
+				ended = true
 			}
 		}),
 		Kind: func(r *http.Request) Kind {
@@ -168,6 +289,7 @@ func newToyRouter(testing.TB) Fake {
 			return Write
 		},
 		Expire:       func() { expired = true },
+		EndSession:   func() { ended = true },
 		IgnoreWrites: func() { ignore = true },
 	}
 }
@@ -193,6 +315,36 @@ func TestGoodDriverPasses(t *testing.T) {
 	})
 }
 
+var (
+	toyAccountList = Extension[router.Lister[account]]("accounts")
+	toyRestarts    = Extension[router.Action[restart, router.None]]("restart")
+	ann            = account{User: "ann", Key: router.HiddenSecret()}
+	bob            = account{User: "bob", Key: router.HiddenSecret()}
+	renamed        = account{User: "anne", Key: router.HiddenSecret()}
+	newKey         = account{User: "ann", Key: router.NewSecret("k")}
+	carl           = account{User: "carl", Key: router.NewSecret("c")}
+	firstPlace     = 0
+)
+
+func TestExtensions(t *testing.T) {
+	RunEditor(t, toySuite(""), toyAccountList, Edits[account]{
+		Valid: map[string]router.Edit[account]{
+			"add":        {After: &carl},
+			"add first":  {After: &carl, At: &firstPlace},
+			"move":       {Before: &bob, After: &bob, At: &firstPlace},
+			"rename":     {Before: &ann, After: &renamed},
+			"change key": {Before: &ann, After: &newKey},
+			"remove":     {Before: &ann},
+		},
+		Unconfirmed: []string{"change key"},
+		Stale:       router.Edit[account]{Before: &carl},
+	})
+	RunAction(t, toySuite(""), toyRestarts, Inputs[restart]{
+		Valid:   map[string]restart{"now": {}},
+		Refused: map[string]RefusedInput[restart]{"past": {restart{-1}, "positive"}},
+	})
+}
+
 func TestBugsAreCaught(t *testing.T) {
 	leases := editorOf(toyLeases)
 	add := router.Edit[router.StaticLease]{After: &second}
@@ -203,6 +355,9 @@ func TestBugsAreCaught(t *testing.T) {
 	}
 	refused := func(t testing.TB, s Suite) {
 		checkRefused(t, s, leases, Refusal[router.StaticLease]{Edit: router.Edit[router.StaticLease]{After: &invalid}, Want: "no MAC"})
+	}
+	rename := func(t testing.TB, s Suite) {
+		checkSave(t, s, editorOf(toyAccountList), router.Edit[account]{Before: &ann, After: &renamed})
 	}
 	for bug, check := range map[string]func(testing.TB, Suite){
 		"logs in to detect":     checkDetect,
@@ -218,6 +373,12 @@ func TestBugsAreCaught(t *testing.T) {
 		"ignores staleness":     stale,
 		"applies stale edits":   stale,
 		"accepts invalid edits": refused,
+		"ignores the order":     rename,
+		"does not log in again": checkReopen,
+		"runs again":            func(t testing.TB, s Suite) { checkFailedRun(t, s, toyRestarts, restart{}) },
+		"accepts invalid input": func(t testing.TB, s Suite) {
+			checkRefusedInput(t, s, toyRestarts, RefusedInput[restart]{restart{-1}, "positive"})
+		},
 	} {
 		t.Run(bug, func(t *testing.T) {
 			if !fails(t, check, toySuite(bug)) {

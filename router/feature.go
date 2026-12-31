@@ -12,7 +12,8 @@ var ErrUnsupported = errors.New("not supported by this router")
 // Router is an open session with a router. Features are grouped by area, and a
 // nil feature is one the router does not support: use Get and List, which turn
 // that into ErrUnsupported. Features that can be changed also implement
-// Editor or Setting: use Editable or Changeable to find out.
+// Editor or Setting: use Editable or Changeable to find out. For things that are
+// neither, there are Action, Downloader and Uploader.
 //
 // Data types have one file per feature. Fields a router does not report are
 // left empty, or nil where the zero value would be a plausible reading.
@@ -22,42 +23,46 @@ type Router struct {
 	WiFi    WiFi
 	NAT     NAT
 
+	// Extensions are the features that only this family of routers has.
+	Extensions []Extension
+
 	// Closer ends the session. Routers often allow very few at a time.
 	io.Closer
 }
 
+// The tag of a feature is its name for people, and the command that uses it.
 // Areas keep one blank line between features, sorted by field name, so that
 // features added in parallel rarely conflict.
 
 type System struct {
-	Status Reader[Status]
+	Status Reader[Status] `feature:"status"`
 }
 
 type Network struct {
-	Clients Lister[Client]
+	Clients Lister[Client] `feature:"clients"`
 
-	LAN Reader[LAN]
+	LAN Reader[LAN] `feature:"lan"`
 
-	Leases Lister[StaticLease]
+	Leases Lister[StaticLease] `feature:"leases"`
 
 	// StaticDHCP is nil if static leases are always honoured.
-	StaticDHCP Reader[StaticDHCP]
+	StaticDHCP Reader[StaticDHCP] `feature:"leases switch"`
 
-	Traffic Lister[Traffic]
+	Traffic Lister[Traffic] `feature:"traffic"`
 
-	WAN Lister[WAN]
+	WAN Lister[WAN] `feature:"wan"`
 }
 
 type WiFi struct {
-	Networks Lister[WiFiNetwork]
+	Networks Lister[WiFiNetwork] `feature:"wifi networks"`
 
-	Radios Lister[Radio]
+	Radios Lister[Radio] `feature:"wifi radios"`
 
-	Stations Lister[Station]
+	Stations Lister[Station] `feature:"wifi stations"`
 }
 
 type NAT struct {
-	Forwards Lister[PortForward]
+	Forwards Lister[PortForward] `feature:"ports"`
 }
 
 // Reader reads a single value, such as the LAN settings.
