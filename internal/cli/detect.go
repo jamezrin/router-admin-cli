@@ -20,7 +20,7 @@ func (a *app) detectCmd() *cobra.Command {
 				return fmt.Errorf("%s: %w", a.host, err)
 			}
 			return a.print(cmd.OutOrStdout(), id, [][]string{
-				{"Vendor", id.Vendor}, {"Model", id.Model}, {"Driver", id.Driver}, {"Tested", yesNo(id.Tested)},
+				{"Vendor", id.Vendor}, {"Model", dash(id.Model)}, {"Driver", id.Driver}, {"Tested", yesNo(id.Tested)},
 			})
 		},
 	}

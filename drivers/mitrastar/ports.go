@@ -234,6 +234,9 @@ func (t ruleTable) check(e router.Edit[router.PortForward], slot int) error {
 	if (e.Before == nil || e.Before.Name != a.Name) && !ruleNameRe.MatchString(a.Name) {
 		return errors.New("the name must have 1 to 31 letters, digits, spaces, dots, dashes or underscores, and start and end with a letter or digit")
 	}
+	if a.Restriction != "" {
+		return errors.New("this router cannot restrict a rule")
+	}
 	switch a.Protocol {
 	case router.TCP, router.UDP, router.TCPUDP:
 	default:

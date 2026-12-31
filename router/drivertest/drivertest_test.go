@@ -96,6 +96,9 @@ func (c toySession) Close() error {
 }
 
 func (c toySession) List(ctx context.Context) ([]router.StaticLease, error) {
+	if c.bug == "stages on read" {
+		c.send(ctx, "POST", "/confirm", nil)
+	}
 	if c.bug == "writes on read" {
 		c.send(ctx, "POST", "/leases", []byte("[]"))
 	}
@@ -226,6 +229,15 @@ func (c toyAccounts) Apply(ctx context.Context, e router.Edit[account]) error {
 	return err
 }
 
+func (toyAccounts) Impact(context.Context, router.Edit[account]) (router.Impact, error) {
+	return router.Impact{Reverts: true}, nil
+}
+
+func (c toyAccounts) Confirm(ctx context.Context) error {
+	_, err := c.send(ctx, "POST", "/confirm", nil)
+	return err
+}
+
 type toyRestart struct{ toySession }
 
 func (toyRestart) Impact(context.Context, restart) (router.Impact, error) {
@@ -285,6 +297,8 @@ func newToyRouter(testing.TB) Fake {
 				return Login
 			case r.URL.Path == "/logout":
 				return Logout
+			case r.URL.Path == "/confirm":
+				return Stage
 			}
 			return Write
 		},
@@ -364,6 +378,7 @@ func TestBugsAreCaught(t *testing.T) {
 		"detects anything":      checkOtherRouters,
 		"retries the password":  checkWrongPassword,
 		"writes on read":        checkReads,
+		"stages on read":        checkReads,
 		"accepts any page":      checkUnrecognisedPages,
 		"hides expiry":          checkExpired,
 		"stays logged in":       checkClose,

@@ -233,11 +233,14 @@ func (a *app) make(ctx context.Context, cmd *cobra.Command, w writeFlags, c rout
 	if c.Impact.Lockout {
 		fmt.Fprintln(msg, "Warning: this may lock you out of the router.")
 	}
+	if c.Impact.Reverts {
+		fmt.Fprintln(msg, "The router will undo it by itself if it does not work.")
+	}
 	switch {
 	case w.dryRun:
 		fmt.Fprintln(msg, "Dry run: nothing was changed.")
 		return result(false)
-	case w.yes && c.Impact.Lockout && !w.allowDisconnect:
+	case w.yes && c.Impact.Lockout && !c.Impact.Reverts && !w.allowDisconnect:
 		return errors.New("refusing a change that may lock you out: add --allow-disconnect to --yes")
 	case !w.yes && !interactive():
 		return errNoConfirmation

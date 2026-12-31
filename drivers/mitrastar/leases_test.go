@@ -172,6 +172,7 @@ func TestLeaseEditor(t *testing.T) {
 		Stale: leaseEdit{Before: lease(nas, func(l *router.StaticLease) { l.IP = ip("192.168.1.60") })},
 		Refused: map[string]drivertest.Refusal[router.StaticLease]{
 			"empty":            {Edit: leaseEdit{}, Want: "empty edit"},
+			"name":             {Edit: add(func(l *router.StaticLease) { l.Name = "x" }), Want: "no name"},
 			"bad mac":          {Edit: add(func(l *router.StaticLease) { l.MAC = "nope" }), Want: "not a MAC"},
 			"long mac":         {Edit: add(func(l *router.StaticLease) { l.MAC = "02:00:00:00:00:00:00:01" }), Want: "not a MAC"},
 			"multicast mac":    {Edit: add(func(l *router.StaticLease) { l.MAC = "01:00:5e:00:00:01" }), Want: "single device"},

@@ -28,9 +28,10 @@ const (
 	Read
 	Login // an attempt to log in, not the pages that lead to it
 	Logout
+	Stage // prepares or confirms a write, without changing anything by itself
 )
 
-func (k Kind) String() string { return [...]string{"write", "read", "login", "logout"}[k] }
+func (k Kind) String() string { return [...]string{"write", "read", "login", "logout", "stage"}[k] }
 
 // Fake imitates a router over HTTP. Its functions are never called at the same
 // time, so it needs no locks.
@@ -327,7 +328,7 @@ func (s *server) wantOnly(t testing.TB, kinds ...Kind) {
 	}
 }
 
-// wantWrites reports a number of writes other than n.
+// wantWrites reports a number of writes other than n. Stages do not count.
 func (s *server) wantWrites(t testing.TB, n int) {
 	t.Helper()
 	if got := s.count(Write); got != n {

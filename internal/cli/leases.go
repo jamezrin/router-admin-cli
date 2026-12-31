@@ -15,7 +15,7 @@ import (
 var leaseKind = kind[router.StaticLease]{
 	noun: "lease",
 	pick: pickLeases,
-	keys: func(l router.StaticLease) []string { return []string{l.ID, l.MAC, l.IP.String()} },
+	keys: func(l router.StaticLease) []string { return []string{l.ID, l.Name, l.MAC, l.IP.String()} },
 	describe: func(l router.StaticLease) string {
 		return fmt.Sprintf("%s always gets %s, %s", l.MAC, l.IP, enabledText(l.Enabled))
 	},
@@ -53,10 +53,12 @@ func (a *app) leasesCmd() *cobra.Command {
 
 func leaseTable(v []router.StaticLease) [][]string {
 	rows := [][]string{{"ID", "MAC", "IP", "ENABLED"}}
-	for _, l := range v {
+	names := make([]string, len(v))
+	for i, l := range v {
+		names[i] = l.Name
 		rows = append(rows, []string{l.ID, l.MAC, addr(l.IP), yesNo(l.Enabled)})
 	}
-	return rows
+	return withColumn(rows, "NAME", names)
 }
 
 type leaseFlags struct{ mac, ip string }

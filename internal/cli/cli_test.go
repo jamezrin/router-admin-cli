@@ -20,6 +20,7 @@ type fakeDriver struct {
 	rules    []router.PortForward // nil makes port forwards unsupported
 	saved    []router.Edit[router.PortForward]
 	leases   *fakeLeases // nil makes leases read-only
+	extra    []router.Extension
 }
 
 func (d *fakeDriver) List(context.Context) ([]router.PortForward, error) { return d.rules, nil }
@@ -57,7 +58,8 @@ func (d *fakeDriver) Open(_ context.Context, _ string, c router.Credentials) (*r
 			Leases: router.ListerFunc[router.StaticLease](func(context.Context) ([]router.StaticLease, error) { return nil, nil }),
 			WAN:    router.ListerFunc[router.WAN](func(context.Context) ([]router.WAN, error) { return nil, errors.New("boom") }),
 		},
-		Closer: d,
+		Extensions: d.extra,
+		Closer:     d,
 	}
 	if d.rules != nil {
 		r.NAT.Forwards = d

@@ -3,8 +3,21 @@ package cli
 import (
 	"fmt"
 	"net/netip"
+	"strings"
 	"time"
 )
+
+// withColumn adds a column to a table if some row has a value for it.
+func withColumn(rows [][]string, header string, values []string) [][]string {
+	if strings.Join(values, "") == "" {
+		return rows
+	}
+	rows[0] = append(rows[0], header)
+	for i, v := range values {
+		rows[i+1] = append(rows[i+1], dash(v))
+	}
+	return rows
+}
 
 func addr(a netip.Addr) string {
 	if !a.IsValid() {

@@ -124,6 +124,9 @@ func checkLease(p *page, leases []router.StaticLease, e router.Edit[router.Stati
 	if hw[0]&1 != 0 || hw.String() == "00:00:00:00:00:00" {
 		return fmt.Errorf("%s does not identify a single device", a.MAC)
 	}
+	if a.Name != "" {
+		return errors.New("leases have no name on this router")
+	}
 	if e.Before == nil && len(leases) >= max {
 		return fmt.Errorf("the router already has %d static leases, its maximum", max)
 	}

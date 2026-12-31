@@ -49,7 +49,7 @@ type Setting[T any] interface {
 }
 
 // Writer makes changes to a feature. It may also implement Tester, Limiter,
-// Impacter, Reopener and Ordered.
+// Impacter, Reopener, Confirmer and Ordered.
 type Writer[T any] interface {
 	// Check reports why the router would refuse e. It never writes.
 	Check(ctx context.Context, e Edit[T]) error
@@ -147,6 +147,9 @@ func write[C any](ctx context.Context, w any, change C, send func(context.Contex
 	if err != nil {
 		return err
 	}
+	if _, ok := w.(Confirmer); impact.Reverts && !ok {
+		return fmt.Errorf("driver bug: %T cannot confirm its changes", w)
+	}
 	limit := writeTimeout
 	session, ok := w.(Reopener)
 	if impact.Reconnect != nil {
@@ -169,18 +172,28 @@ func write[C any](ctx context.Context, w any, change C, send func(context.Contex
 	case impact.Final:
 		return nil
 	case impact.Reconnect != nil:
-		return reconnect(ctx, session, *impact.Reconnect, verify)
+		err = reconnect(ctx, session, *impact.Reconnect, verify)
 	case verify == nil:
-		return sent
+		err = sent
+	default:
+		if err = readBack(ctx, verify); err != nil {
+			err = errors.Join(err, sent)
+		}
 	}
-	if err := confirm(context.WithoutCancel(ctx), verify); err != nil {
-		return errors.Join(err, sent)
+	if c, ok := w.(Confirmer); ok && err == nil {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+		defer cancel()
+		err = c.Confirm(ctx)
 	}
-	return nil
+	if err != nil && impact.Reverts {
+		return fmt.Errorf("%w: %w", ErrReverting, err)
+	}
+	return err
 }
 
-func confirm(ctx context.Context, verify verifyFunc) error {
-	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
+// readBack runs verify until it succeeds. Cancelling ctx does not stop it.
+func readBack(ctx context.Context, verify verifyFunc) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
 	var err error
 	for _, d := range verifyDelays {

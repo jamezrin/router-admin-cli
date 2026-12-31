@@ -67,7 +67,7 @@ func PlanRun[In, Out any](ctx context.Context, a Action[In, Out], in In, emit fu
 // PlanUpload checks a file. Do calls Upload.
 func PlanUpload(ctx context.Context, u Uploader, f File) (Change, error) {
 	c := Change{After: f, Do: func(ctx context.Context) error { return Upload(ctx, u, f) }}
-	if err := u.Check(ctx, f); err != nil {
+	if err := checkFile(ctx, u, f); err != nil {
 		return c, err
 	}
 	var err error

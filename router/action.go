@@ -71,11 +71,17 @@ func Uploadable(u Uploader) (Uploader, error) { return writable[Uploader](u) }
 // Upload checks f and sends it once. If that ends the session, it waits until
 // the router is back.
 func Upload(ctx context.Context, u Uploader, f File) error {
-	if err := u.Check(ctx, f); err != nil {
-		return err
-	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
+	if err := checkFile(ctx, u, f); err != nil {
 		return err
 	}
 	return write(ctx, u, f, func(ctx context.Context) error { return u.Upload(ctx, f) }, nil)
+}
+
+// checkFile leaves f at its start.
+func checkFile(ctx context.Context, u Uploader, f File) error {
+	if err := u.Check(ctx, f); err != nil {
+		return err
+	}
+	_, err := f.Seek(0, io.SeekStart)
+	return err
 }

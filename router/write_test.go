@@ -142,6 +142,47 @@ func TestInterruptedWait(t *testing.T) {
 	})
 }
 
+// tentative undoes changes that are not confirmed.
+type tentative struct {
+	*box
+	confirms int
+	fail     error
+}
+
+func (b *tentative) Confirm(context.Context) error { b.confirms++; return b.fail }
+
+func TestConfirm(t *testing.T) {
+	lost := errors.New("lost")
+	for name, tc := range map[string]struct {
+		box      box
+		fail     error
+		err      error
+		confirms int
+	}{
+		"verified":        {box{impact: Impact{Reverts: true}}, nil, nil, 1},
+		"answer lost":     {box{impact: Impact{Reverts: true}, mute: true}, nil, nil, 1},
+		"reconnected":     {box{impact: Impact{Reverts: true, Reconnect: &Reconnect{}}, down: time.Minute}, nil, nil, 1},
+		"not verified":    {box{impact: Impact{Reverts: true}, ignore: true}, nil, ErrUnverified, 0},
+		"no way back":     {box{impact: Impact{Reverts: true, Reconnect: &Reconnect{}}, down: time.Hour}, nil, ErrDisconnected, 0},
+		"confirm fails":   {box{impact: Impact{Reverts: true}}, lost, lost, 1},
+		"without reverts": {box{}, lost, lost, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				b := &tentative{box: &tc.box, fail: tc.fail}
+				b.open = true
+				err := Save(t.Context(), b, Edit[entry]{After: &entry{Name: "x"}})
+				if !errors.Is(err, tc.err) || errors.Is(err, ErrReverting) != (err != nil && b.impact.Reverts) {
+					t.Errorf("got %v, want %v", err, tc.err)
+				}
+				if b.confirms != tc.confirms || b.writes != 1 {
+					t.Errorf("%d confirms and %d writes", b.confirms, b.writes)
+				}
+			})
+		})
+	}
+}
+
 type orderedBox struct{ *box }
 
 func (orderedBox) Ordered() {}
@@ -215,6 +256,7 @@ func TestDriverBugsWriteNothing(t *testing.T) {
 	add := Edit[entry]{After: &entry{Name: "x"}}
 	for name, ed := range map[string]Editor[entry]{
 		"wrong signature": wrong{b},
+		"cannot confirm":  &box{open: true, impact: Impact{Reverts: true}},
 		"cannot reopen": struct {
 			Editor[entry]
 			Impacter[Edit[entry]]

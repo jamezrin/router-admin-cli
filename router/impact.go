@@ -15,6 +15,8 @@ var (
 	// ErrInterrupted means that a write was sent but no answer arrived, so the
 	// router may have applied it. Drivers wrap the cause with it.
 	ErrInterrupted = errors.New("the connection was lost before the router answered")
+	// ErrReverting means that a change was not confirmed, so the router undoes it.
+	ErrReverting = errors.New("the change was not confirmed, so the router will undo it by itself")
 	// ErrDisconnected means that a write was sent, but the router did
 	// not come back.
 	ErrDisconnected = errors.New("the change was sent, but the connection to the router was not recovered. Do not repeat it: reconnect and check the setting first")
@@ -32,6 +34,9 @@ type Impact struct {
 	// or the network that leads to it, or by moving the router. Leave it nil if
 	// the change can be read back in the same session.
 	Reconnect *Reconnect `json:"reconnect,omitempty"`
+	// Reverts means that the router undoes the change by itself unless it is
+	// confirmed, so a Lockout is only temporary. The writer must be a Confirmer.
+	Reverts bool `json:"reverts,omitempty"`
 	// Final means that there is no router to come back to, as after a factory
 	// reset. Only for actions and uploads.
 	Final bool `json:"final,omitempty"`
@@ -63,9 +68,17 @@ type Impacter[C any] interface {
 // Reopener is implemented by writers whose changes need to Reconnect. A driver should
 // implement it once, on the type that its writers embed.
 type Reopener interface {
-	// Reopen logs in again, at addr if it is valid, so that all features of the
-	// router work again. It tries the password once.
+	// Reopen makes all features of the router work again, at addr if it is
+	// valid. It logs in, trying the password once, unless the last session is
+	// still alive and worth keeping.
 	Reopen(ctx context.Context, addr netip.Addr) error
+}
+
+// Confirmer is implemented by writers whose router undoes a change unless it is
+// told to keep it. Confirm is called once the change was verified, and never if
+// that failed.
+type Confirmer interface {
+	Confirm(ctx context.Context) error
 }
 
 func impactOf[C any](ctx context.Context, w any, change C) (Impact, error) {

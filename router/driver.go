@@ -19,8 +19,10 @@ var (
 type Identity struct {
 	Driver string `json:"driver"`
 	Vendor string `json:"vendor"`
-	Model  string `json:"model"`
-	// Tested reports whether the driver was verified against this model.
+	// Model is empty if the router only tells it after logging in.
+	Model string `json:"model"`
+	// Tested reports whether the driver was verified against this model. See
+	// Features for what was tested in detail.
 	Tested bool `json:"tested"`
 }
 
@@ -44,16 +46,21 @@ type Driver interface {
 	Open(ctx context.Context, baseURL string, c Credentials) (*Router, error)
 }
 
-// Detect returns the first driver that recognises the router at baseURL.
+// Detect returns the first driver that recognises the router at baseURL. If none
+// does, it returns the errors of those that could not tell.
 func Detect(ctx context.Context, drivers []Driver, baseURL string) (Driver, Identity, error) {
+	var failed []error
 	for _, d := range drivers {
 		id, err := d.Detect(ctx, baseURL)
 		switch {
 		case err == nil:
 			return d, id, nil
 		case !errors.Is(err, ErrNotDetected):
-			return nil, Identity{}, fmt.Errorf("%s: %w", d.Name(), err)
+			failed = append(failed, fmt.Errorf("%s: %w", d.Name(), err))
 		}
+	}
+	if len(failed) > 0 {
+		return nil, Identity{}, errors.Join(failed...)
 	}
 	return nil, Identity{}, ErrNotDetected
 }
