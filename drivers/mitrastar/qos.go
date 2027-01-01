@@ -120,18 +120,19 @@ var qosQueues = dialogList[router.QoSQueue]{
 	delete: url.Values{"saveflag": {"delete"}}, indexField: "delidx",
 	setID: func(q *router.QoSQueue, id string) { q.ID = id },
 	parse: func(p *page) router.QoSQueue {
-		// With the weighted scheduler the dialog has other fields, which were
-		// never seen. Better to stop here than to show or write half a queue.
-		if !p.has("WebQueuePriority") {
-			p.fail("queues can only be read with the strict scheduler")
-		}
-		return router.QoSQueue{
+		q := router.QoSQueue{
 			Name:      p.input("QueueNameTxt"),
 			Enabled:   p.checked("WebQueueActiveCfg"),
 			Interface: p.options("WebQueueInterface", interfaceName).selected().name,
-			Priority:  p.atoi("WebQueuePriority", p.options("WebQueuePriority", nil).selected().value),
 			RateKbps:  p.kbps("WebQueueRate", "RateLimit_Unit_AddNewQueue_text"),
 		}
+		// The scheduler decides which of them the dialog has.
+		if p.has("WebQueueWeight") {
+			q.Weight = p.atoi("WebQueueWeight", p.options("WebQueueWeight", nil).selected().value)
+		} else {
+			q.Priority = p.atoi("WebQueuePriority", p.options("WebQueuePriority", nil).selected().value)
+		}
+		return q
 	},
 	form: queueForm,
 	checkRemove: func(table *page, x dialogItem[router.QoSQueue]) error {
@@ -178,24 +179,33 @@ func queueForm(c dialogChange[router.QoSQueue]) (url.Values, error) {
 	if !q.Enabled && p.find(queueUsedRe, "InUseQueue") == "true" {
 		return nil, fmt.Errorf("the queue %q is in use by a class, so it must be enabled", q.Name)
 	}
-	priority, err := p.options("WebQueuePriority", nil).value("priority", strconv.Itoa(q.Priority))
-	if err != nil {
-		return nil, err
-	}
 	rate, err := formatKbps(q.RateKbps)
 	if err != nil {
 		return nil, err
 	}
-	original := p.input("original_pri")
 	form := qosForm(c, "action", "QueueObjectIndex")
-	form.Set("PriorityChange", bit(priority != original))
 	form.Set("WebQueueActiveCfg", activeText(q.Enabled))
 	form.Set("QueueNameTxt", q.Name)
 	form.Set("WebQueueInterface", iface)
+	form.Set("WebQueueRate", rate)
+	if p.has("WebQueueWeight") {
+		if q.Priority != 0 {
+			return nil, errors.New("with the weighted scheduler a queue has a weight, not a priority")
+		}
+		weight, err := p.options("WebQueueWeight", nil).value("weight", strconv.Itoa(q.Weight))
+		form.Set("PriorityChange", "0")
+		form.Set("WebQueueWeight", weight)
+		return form, err
+	}
+	if q.Weight != 0 {
+		return nil, errors.New("with the strict scheduler a queue has a priority, not a weight")
+	}
+	original := p.input("original_pri")
+	priority, err := p.options("WebQueuePriority", nil).value("priority", strconv.Itoa(q.Priority))
+	form.Set("PriorityChange", bit(priority != original))
 	form.Set("WebQueueOriginalPriority", original)
 	form.Set("WebQueuePriority", priority)
-	form.Set("WebQueueRate", rate)
-	return form, nil
+	return form, err
 }
 
 // qosForm returns the fields that say which item to write: the name of the
