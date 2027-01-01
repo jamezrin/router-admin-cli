@@ -66,6 +66,14 @@ type Tester interface{ Tested() bool }
 // firewall rules. Save then also verifies the order.
 type Ordered interface{ Ordered() }
 
+// Spreader is implemented by editors of lists where a change may reach other
+// items, such as a switch that is the same for several networks. Spread returns
+// want, the list with only e applied, as it is if that happens. Save accepts
+// both.
+type Spreader[T any] interface {
+	Spread(ctx context.Context, want []T, e Edit[T]) ([]T, error)
+}
+
 // Item is an element of an editable list.
 type Item[T any] interface {
 	comparable
@@ -114,9 +122,16 @@ func Save[T Item[T]](ctx context.Context, ed Editor[T], e Edit[T]) error {
 	if err != nil {
 		return err
 	}
+	spread := want
+	if s, ok := ed.(Spreader[T]); ok {
+		if spread, err = s.Spread(ctx, slices.Clone(want), e); err != nil {
+			return err
+		}
+	}
 	return write(ctx, ed, e, func(ctx context.Context) error { return ed.Apply(ctx, e) }, func(ctx context.Context) (bool, error) {
-		after, err := ed.List(ctx)
-		return sameItems(want, withoutIDs(after), ordered), err
+		list, err := ed.List(ctx)
+		after := withoutIDs(list)
+		return sameItems(want, after, ordered) || sameItems(spread, after, ordered), err
 	})
 }
 
@@ -176,7 +191,7 @@ func write[C any](ctx context.Context, w any, change C, send func(context.Contex
 	case verify == nil:
 		err = sent
 	default:
-		if err = readBack(ctx, verify); err != nil {
+		if err = readBack(ctx, impact.Settle, verify); err != nil {
 			err = errors.Join(err, sent)
 		}
 	}
@@ -191,12 +206,16 @@ func write[C any](ctx context.Context, w any, change C, send func(context.Contex
 	return err
 }
 
-// readBack runs verify until it succeeds. Cancelling ctx does not stop it.
-func readBack(ctx context.Context, verify verifyFunc) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+// readBack runs verify until it succeeds. Cancelling ctx does not stop it. If
+// settle is given, it goes on for that long.
+func readBack(ctx context.Context, settle time.Duration, verify verifyFunc) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), max(writeTimeout, settle))
 	defer cancel()
 	var err error
-	for _, d := range verifyDelays {
+	read := false
+	end := time.Now().Add(settle)
+	for i := 0; i < len(verifyDelays) || time.Now().Before(end); i++ {
+		d := verifyDelays[min(i, len(verifyDelays)-1)]
 		if err = wait.Sleep(ctx, d); err != nil {
 			break
 		}
@@ -204,8 +223,9 @@ func readBack(ctx context.Context, verify verifyFunc) error {
 		if ok, err = verify(ctx); err == nil && ok {
 			return nil
 		}
+		read = read || err == nil
 	}
-	if err != nil {
+	if err != nil && !(read && ctx.Err() != nil) { // else only the last attempt ran out of time
 		return fmt.Errorf("%w: could not read them back: %w", ErrUnverified, err)
 	}
 	return ErrUnverified

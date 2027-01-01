@@ -84,6 +84,7 @@ func (a *app) wifiSetCmd() *cobra.Command {
 		key              secretFlag
 		name, security   string
 		hidden, isolated bool
+		enable           bool
 	)
 	cmd := &cobra.Command{
 		Use: "set <ssid or id>", Short: "Change the name, key or security of a WiFi network", Args: cobra.ExactArgs(1),
@@ -91,7 +92,8 @@ func (a *app) wifiSetCmd() *cobra.Command {
 
 Each command changes one network. If two bands share a name, say which one with
 --band and run it once for each. See the networks and their ids with
-router-admin wifi networks.`,
+router-admin wifi networks. Some routers ignore changes to a network that is
+off: add --enable to turn it on too.`,
 		Example: `  router-admin wifi set Home --band 2.4 --name "New name" --key
   router-admin wifi set Guests --security wpa2+wpa3 --isolated
   router-admin wifi set Guests --hidden=false`,
@@ -117,6 +119,9 @@ router-admin wifi networks.`,
 				if changed("hidden") {
 					n.Hidden = hidden
 				}
+				if enable {
+					n.Enabled = true
+				}
 				if changed("isolated") {
 					n.Isolated = isolated
 				}
@@ -128,6 +133,7 @@ router-admin wifi networks.`,
 	key.register(cmd, "key", "the new key")
 	cmd.Flags().StringVar(&name, "name", "", "new name (SSID)")
 	cmd.Flags().StringVar(&security, "security", "", "such as wpa2, wpa2+wpa3, wpa3 or open")
+	cmd.Flags().BoolVar(&enable, "enable", false, "turn the network on too")
 	cmd.Flags().BoolVar(&hidden, "hidden", false, "do not announce the name")
 	cmd.Flags().BoolVar(&isolated, "isolated", false, "keep its devices away from the others")
 	cmd.MarkFlagsOneRequired("name", "key", "key-file", "security", "hidden", "isolated")

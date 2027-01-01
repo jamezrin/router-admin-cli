@@ -99,6 +99,7 @@ func (w radioEditor) Check(ctx context.Context, e router.Edit[router.Radio]) err
 }
 
 func (w radioEditor) Apply(ctx context.Context, e router.Edit[router.Radio]) error {
+	w.recent = nil // see recentPages
 	page, form, err := w.prepare(ctx, e)
 	if err != nil {
 		return err
@@ -162,7 +163,7 @@ func (w radioEditor) prepare(ctx context.Context, e router.Edit[router.Radio]) (
 // Impact implements router.Impacter.
 func (w radioEditor) Impact(ctx context.Context, e router.Edit[router.Radio]) (router.Impact, error) {
 	b, a := *e.Before, *e.After
-	warnings := []string{fmt.Sprintf("devices on the %s WiFi may lose their connection for a minute", b.Band)}
+	warnings := []string{wifiCut(b.Band)}
 	timeout := time.Duration(0) // the default
 	i := slices.IndexFunc(bands, func(x band) bool { return x.radio == b.Name })
 	now, err := w.radioPages(ctx, bands[i])
@@ -189,7 +190,7 @@ func (w radioEditor) Impact(ctx context.Context, e router.Edit[router.Radio]) (r
 	if err != nil {
 		return router.Impact{}, err
 	}
-	out := router.Impact{Warning: strings.Join(warnings, "; ")}
+	out := router.Impact{Warning: strings.Join(warnings, "; "), Settle: max(wifiSettle, timeout)}
 	if slices.ContainsFunc(own, func(s router.Station) bool { return s.Radio == b.Name }) {
 		out.Lockout = !a.Enabled
 		out.Reconnect = &router.Reconnect{Timeout: timeout}

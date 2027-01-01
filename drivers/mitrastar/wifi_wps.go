@@ -67,12 +67,24 @@ var _ router.Impacter[router.Edit[router.WPS]] = wpsEditor{}
 
 func (w wpsEditor) List(ctx context.Context) ([]router.WPS, error) { return w.wps(ctx) }
 
+var _ router.Spreader[router.WPS] = wpsEditor{}
+
+// Spread implements router.Spreader: turning WPS on or off at 2.4GHz did it at
+// 5GHz too, with unique-ssid on. It was not tried without it.
+func (w wpsEditor) Spread(_ context.Context, want []router.WPS, e router.Edit[router.WPS]) ([]router.WPS, error) {
+	for i := range want {
+		want[i].Enabled = e.After.Enabled
+	}
+	return want, nil
+}
+
 func (w wpsEditor) Check(ctx context.Context, e router.Edit[router.WPS]) error {
 	_, _, err := w.prepare(ctx, e)
 	return err
 }
 
 func (w wpsEditor) Apply(ctx context.Context, e router.Edit[router.WPS]) error {
+	w.recent = nil // see recentPages
 	b, form, err := w.prepare(ctx, e)
 	if err != nil {
 		return err
@@ -132,12 +144,14 @@ func (d device) checkWPS(ctx context.Context, b band) error {
 	return nil
 }
 
+const wpsSpreads = "the router may turn it on or off on both bands"
+
 // Impact implements router.Impacter.
 func (wpsEditor) Impact(_ context.Context, e router.Edit[router.WPS]) (router.Impact, error) {
 	if !e.After.Enabled {
-		return router.Impact{}, nil
+		return router.Impact{Settle: wifiSettle, Warning: wpsSpreads}, nil
 	}
-	return router.Impact{Warning: "WPS lets anyone who can press the button of the router join without the key, and its PIN method is insecure: this panel does not offer it, but does not tell either if the router still accepts it"}, nil
+	return router.Impact{Settle: wifiSettle, Warning: wpsSpreads + "; WPS lets anyone who can press the button of the router join without the key, and its PIN method is insecure: this panel does not offer it, but does not tell either if the router still accepts it"}, nil
 }
 
 // wpsPairing implements router.Action. Only the 5GHz page has code to pair, and

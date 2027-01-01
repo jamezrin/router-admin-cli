@@ -223,7 +223,7 @@ func (s advancedSetting[T]) Impact(ctx context.Context, e router.Edit[T]) (route
 	if err != nil {
 		return router.Impact{}, err
 	}
-	out := router.Impact{Warning: strings.Join(append(warnings, more...), "; ")}
+	out := router.Impact{Warning: strings.Join(append(warnings, more...), "; "), Settle: wifiSettle}
 	for _, x := range own {
 		if networks && x.Radio != s.band.radio {
 			out.Lockout = true

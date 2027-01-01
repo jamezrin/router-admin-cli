@@ -201,7 +201,7 @@ func (d device) filterImpact(ctx context.Context, f router.WiFiFilter, macs, war
 		return router.Impact{}, err
 	}
 	warnings = append([]string{fmt.Sprintf("devices on the %s WiFi may lose their connection for some seconds", f.Band)}, warnings...)
-	out := router.Impact{Warning: strings.Join(warnings, "; ")}
+	out := router.Impact{Warning: strings.Join(warnings, "; "), Settle: wifiSettle}
 	for _, s := range own {
 		if s.Band != f.Band {
 			continue
@@ -307,5 +307,48 @@ func (w filterDeviceEditor) Impact(ctx context.Context, e router.Edit[router.WiF
 	if err != nil {
 		return router.Impact{}, err
 	}
-	return w.filterImpact(ctx, f, macs, nil)
+	warnings := []string{"the router may keep one list for the networks of both bands, so this can change them all"}
+	out, err := w.filterImpact(ctx, f, macs, warnings)
+	if err != nil {
+		return out, err
+	}
+	all, err := w.filters(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, other := range all {
+		if other.Mode == router.FilterOff || other.Network == f.Network {
+			continue
+		}
+		i, err := w.filterImpact(ctx, other, macs, nil)
+		if err != nil {
+			return out, err
+		}
+		out.Lockout = out.Lockout || i.Lockout
+		if i.Reconnect != nil {
+			out.Reconnect = i.Reconnect
+		}
+	}
+	return out, nil
+}
+
+var _ router.Spreader[router.WiFiFilterDevice] = filterDeviceEditor{}
+
+// Spread implements router.Spreader: a device added to the list of one network
+// appeared in those of all of them, and was removed from all too.
+func (w filterDeviceEditor) Spread(ctx context.Context, want []router.WiFiFilterDevice, e router.Edit[router.WiFiFilterDevice]) ([]router.WiFiFilterDevice, error) {
+	if e.After == nil {
+		return slices.DeleteFunc(want, func(x router.WiFiFilterDevice) bool { return x.MAC == e.Before.MAC }), nil
+	}
+	all, err := w.filters(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range all {
+		x := router.WiFiFilterDevice{Network: f.Network, SSID: f.SSID, Band: f.Band, MAC: e.After.MAC}
+		if !slices.Contains(want, x) {
+			want = append(want, x)
+		}
+	}
+	return want, nil
 }

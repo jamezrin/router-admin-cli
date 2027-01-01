@@ -66,5 +66,5 @@ func (Driver) Open(ctx context.Context, e router.Endpoint, cr router.Credentials
 		// Without the firmware, all writes are untested.
 		d.firmware, _ = d.readFirmware(ctx)
 	}
-	return newRouter(d, c), nil
+	return newRouter(d.remember(), c), nil
 }

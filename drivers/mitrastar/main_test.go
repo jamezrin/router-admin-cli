@@ -9,5 +9,6 @@ import (
 
 func TestMain(m *testing.M) {
 	wait.Sleep = wait.NoSleep
+	wifiSettle = 0
 	os.Exit(m.Run())
 }

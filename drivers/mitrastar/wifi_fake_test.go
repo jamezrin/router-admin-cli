@@ -26,6 +26,8 @@ import (
 type fakeWiFi struct {
 	Radios [2]fakeRadio
 	Unique bool // whether the main networks share their settings
+	// Shared is whether WPS and the filter lists are the same for all networks.
+	Shared bool
 	// TimeLimit is a setting of the 2.4GHz guests that this program ignores.
 	TimeLimit string
 	Guest     int // the network whose page is shown
@@ -174,6 +176,9 @@ func (f *fakeWiFi) write(t testing.TB, r *http.Request) {
 		radio.Networks[i].set(v)
 	case "wps.cgi":
 		radio.WPS = v.Get("UseWPS_Selection") == "1" || v.Get("EnabledWPS") == "1"
+		if f.Shared {
+			f.Radios[0].WPS, f.Radios[1].WPS = radio.WPS, radio.WPS
+		}
 	case "MACAuthentication.cgi":
 		i, _ := strconv.Atoi(v.Get("wlSsidIdx"))
 		n := &radio.Networks[i]
@@ -184,6 +189,13 @@ func (f *fakeWiFi) write(t testing.TB, r *http.Request) {
 			n.MACs = append(n.MACs, v.Get("MACAddr"))
 		case "4":
 			n.MACs = slices.DeleteFunc(n.MACs, func(m string) bool { return m == v.Get("delMAC") })
+		}
+		if f.Shared {
+			for r := range f.Radios {
+				for i := range f.Radios[r].Networks {
+					f.Radios[r].Networks[i].MACs = slices.Clone(n.MACs)
+				}
+			}
 		}
 	case "others.cgi":
 		f.Unique = v.Get("EnableUniqueSSID") == "1"
