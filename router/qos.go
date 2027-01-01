@@ -38,8 +38,11 @@ type QoSQueue struct {
 	Name      string `json:"name"`
 	Enabled   bool   `json:"enabled"`
 	Interface string `json:"interface"`
-	// Priority goes from 0, the lowest, to 7.
+	// Priority goes from 0, the lowest, to 7. It is 0 with the weighted scheduler.
 	Priority int `json:"priority"`
+	// Weight is the share of the queue with the weighted scheduler, from 1 to
+	// 15, or 0 with the strict one.
+	Weight int `json:"weight,omitempty"`
 	// RateKbps is the most that the queue may send, or 0 for no limit.
 	RateKbps int `json:"rate_kbps"`
 }

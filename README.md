@@ -477,6 +477,8 @@ router-admin extra add dns-routes domain=example.com netmask=255.255.255.255 int
 
 ```sh
 router-admin qos queues add --name voice --priority 7
+# With the weighted scheduler, queues have a weight instead
+router-admin qos queues add --name voice --weight 10
 router-admin qos classes add --name calls --queue voice --ether-type ipv4 --protocol udp --dest-port 5060-5061
 ```
 

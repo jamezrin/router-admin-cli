@@ -120,3 +120,36 @@ func TestQoSShapers(t *testing.T) {
 		},
 	})
 }
+
+func TestWeightedQueues(t *testing.T) {
+	blank := fixture(t, "queue_add.cgi.html")
+	a, b := strings.Index(blank, `<select name="WebQueuePriority"`), strings.Index(blank, `<input name="WebQueueRate"`)
+	dialog := blank[:a] + `<select name="WebQueueWeight" id="WebQueueWeight"><option value="1">1</option><option value="15" selected>15</option></select>` + blank[b:]
+	p, err := parsePage("queue_add.cgi", dialog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := qosQueues.parse(p); q.Weight != 15 || q.Priority != 0 || p.err != nil {
+		t.Errorf("got %+v, %v", q, p.err)
+	}
+	q := router.QoSQueue{Name: "games", Enabled: true, Interface: "WAN", Weight: 15}
+	form, err := queueForm(dialogChange[router.QoSQueue]{after: q, dialog: p})
+	if want := fields(t, "saveflag=add PriorityChange=0 WebQueueActiveCfg=Active QueueObjectIndex=1 QueueNameTxt=games WebQueueInterface=WAN WebQueueWeight=15 WebQueueRate="); err != nil || form.Encode() != want.Encode() {
+		t.Errorf("got %v, %v", form, err)
+	}
+	strict, _ := parsePage("queue_add.cgi", blank)
+	for want, tc := range map[string]struct {
+		dialog *page
+		change func(*router.QoSQueue)
+	}{
+		`no weight "16"`:    {p, func(q *router.QoSQueue) { q.Weight = 16 }},
+		"not a priority":    {p, func(q *router.QoSQueue) { q.Priority = 1 }},
+		"priority, not a w": {strict, func(*router.QoSQueue) {}},
+	} {
+		bad := q
+		tc.change(&bad)
+		if _, err := queueForm(dialogChange[router.QoSQueue]{after: bad, dialog: tc.dialog}); !contains(err, want) {
+			t.Errorf("got %v, want %q", err, want)
+		}
+	}
+}

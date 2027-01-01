@@ -97,21 +97,31 @@ var queueKind = kind[router.QoSQueue]{
 	pick: pickQueues,
 	keys: func(q router.QoSQueue) []string { return []string{q.ID, q.Name} },
 	describe: func(q router.QoSQueue) string {
-		return fmt.Sprintf("%s for %s, priority %d, %s, %s", q.Name, q.Interface, q.Priority, kbps(q.RateKbps, "no limit"), enabledText(q.Enabled))
+		return fmt.Sprintf("%s for %s, %s, %s, %s", q.Name, q.Interface, queueShare(q), kbps(q.RateKbps, "no limit"), enabledText(q.Enabled))
 	},
+}
+
+// queueShare is what the scheduler goes by.
+func queueShare(q router.QoSQueue) string {
+	if q.Weight != 0 {
+		return fmt.Sprintf("weight %d", q.Weight)
+	}
+	return fmt.Sprintf("priority %d", q.Priority)
 }
 
 func pickQueues(r *router.Router) router.Lister[router.QoSQueue] { return r.QoS.Queues }
 
 type queueFlags struct {
-	name, iface    string
-	priority, rate int
+	name, iface            string
+	priority, weight, rate int
 }
 
 func (f *queueFlags) register(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&f.name, "name", "", "name of the queue")
 	cmd.Flags().StringVar(&f.iface, "interface", "WAN", "interface that the queue is for")
-	cmd.Flags().IntVar(&f.priority, "priority", 0, "from 0, the lowest, to 7")
+	cmd.Flags().IntVar(&f.priority, "priority", 0, "with the strict scheduler: from 0, the lowest, to 7")
+	cmd.Flags().IntVar(&f.weight, "weight", 0, "with the weighted scheduler: from 1 to 15")
+	cmd.MarkFlagsMutuallyExclusive("priority", "weight")
 	cmd.Flags().IntVar(&f.rate, "rate", 0, "speed limit in kbps, or 0 for none")
 }
 
@@ -127,6 +137,9 @@ func (f *queueFlags) apply(cmd *cobra.Command, q *router.QoSQueue) error {
 	if given("priority") {
 		q.Priority = f.priority
 	}
+	if given("weight") {
+		q.Weight = f.weight
+	}
 	if given("rate") {
 		q.RateKbps = f.rate
 	}
@@ -135,18 +148,18 @@ func (f *queueFlags) apply(cmd *cobra.Command, q *router.QoSQueue) error {
 
 func (a *app) qosQueuesCmd() *cobra.Command {
 	cmd := listCmd(a, "queues", "List and change the queues of outgoing traffic", pickQueues, func(v []router.QoSQueue) [][]string {
-		rows := [][]string{{"ID", "NAME", "INTERFACE", "PRIORITY", "LIMIT", "ENABLED"}}
+		rows := [][]string{{"ID", "NAME", "INTERFACE", "SHARE", "LIMIT", "ENABLED"}}
 		for _, q := range v {
-			rows = append(rows, []string{q.ID, q.Name, q.Interface, strconv.Itoa(q.Priority), kbps(q.RateKbps, "-"), yesNo(q.Enabled)})
+			rows = append(rows, []string{q.ID, q.Name, q.Interface, queueShare(q), kbps(q.RateKbps, "-"), yesNo(q.Enabled)})
 		}
 		return rows
 	})
 	var add, edit queueFlags
 	addCmd := qosAddCmd(a, queueKind, &add, func(on bool) router.QoSQueue { return router.QoSQueue{Interface: "WAN", Enabled: on} })
 	_ = addCmd.MarkFlagRequired("name")
-	_ = addCmd.MarkFlagRequired("priority")
+	addCmd.MarkFlagsOneRequired("priority", "weight")
 	editCmd := qosEditCmd(a, queueKind, "name or id", &edit)
-	editCmd.MarkFlagsOneRequired("name", "interface", "priority", "rate")
+	editCmd.MarkFlagsOneRequired("name", "interface", "priority", "weight", "rate")
 	cmd.AddCommand(addCmd, editCmd, removeCmd(a, queueKind, "name or id"))
 	cmd.AddCommand(toggleCmds(a, queueKind, "name or id", func(q *router.QoSQueue, on bool) { q.Enabled = on })...)
 	return cmd
