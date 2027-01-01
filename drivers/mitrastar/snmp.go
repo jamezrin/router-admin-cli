@@ -161,6 +161,13 @@ func (v snmp) check(before snmp) error {
 		return fmt.Errorf("trap_ipv6: %s is not the IPv6 address of a device", a)
 	}
 	if !v.V3 {
+		// The router ignores the rest of the form of SNMPv3 when it is off.
+		old := before
+		old.ReadCommunity, old.WriteCommunity, old.TrapCommunity = v.ReadCommunity, v.WriteCommunity, v.TrapCommunity
+		old.TrapIPv4, old.TrapIPv6, old.V3 = v.TrapIPv4, v.TrapIPv6, false
+		if old != v {
+			return errors.New("the router only saves the SNMPv3 user and its fields while v3 is on: change them with v3=yes, and then turn it off")
+		}
 		return nil
 	}
 	// The page has room for 30 characters, although its script allows 31.

@@ -1,6 +1,7 @@
 package mitrastar
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jamezrin/router-admin-cli/router"
@@ -84,4 +85,38 @@ func TestWPSPairing(t *testing.T) {
 	if err := r.WiFi.WPSPair.Check(t.Context(), router.WPSPairing{Band: router.Band5}); !contains(err, "WPS is off") {
 		t.Errorf("got %v", err)
 	}
+}
+
+// With WPS off, the page of the main network lacks some fields.
+func TestSaveNetworkWithoutWPS(t *testing.T) {
+	f := newFakeWiFi()
+	f.Radios[0].WPS = false
+	r := openWiFi(t, f)
+	hide := replaceNetwork(home24, func(n *router.WiFiNetwork) { n.Hidden = true })
+	ed := untested[router.Editor[router.WiFiNetwork]](t)(router.Editable(r.WiFi.Networks))
+	if err := router.Save(t.Context(), ed, hide); err != nil {
+		t.Fatal(err)
+	}
+	if form := f.forms[0]; strings.Contains(form, "WPSConfStatus") || strings.Contains(form, "WPSIsConfigured") {
+		t.Errorf("got %s", form)
+	}
+}
+
+func TestChangesThatReachAllNetworks(t *testing.T) {
+	f := newFakeWiFi()
+	f.Shared = true
+	f.Radios[1].Networks[1].MACs = nil
+	r := openWiFi(t, f)
+	wps := untested[router.Editor[router.WPS]](t)(router.Editable(r.WiFi.WPS))
+	devices := untested[router.Editor[router.WiFiFilterDevice]](t)(router.Editable(r.WiFi.FilterDevices))
+	for name, err := range map[string]error{
+		"WPS":    router.Save(t.Context(), wps, wpsEdit{Before: &wps24, After: &wps24Off}),
+		"add":    router.Save(t.Context(), devices, deviceEdit{After: &device24}),
+		"remove": router.Save(t.Context(), devices, deviceEdit{Before: &device24}),
+	} {
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	equal(t, list(t, r.WiFi.WPS), []router.WPS{wps24Off, wps5Off})
 }

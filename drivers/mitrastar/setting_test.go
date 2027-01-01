@@ -61,10 +61,7 @@ func (f *fakeSettings) serve(w http.ResponseWriter, r *http.Request) {
 // save saves after over the current value and checks what was posted.
 func save[T comparable](t *testing.T, f *fakeSettings, r router.Reader[T], after T, form string) {
 	t.Helper()
-	s, err := router.Changeable(r)
-	if !errors.Is(err, router.ErrUntested) {
-		t.Errorf("got %v, want ErrUntested until it is tried on a router", err)
-	}
+	s := untested[router.Setting[T]](t)(router.Changeable(r))
 	before := get[T](t, s)
 	if err := router.SaveSetting(t.Context(), s, router.Edit[T]{Before: &before, After: &after}); err != nil {
 		t.Fatal(err)

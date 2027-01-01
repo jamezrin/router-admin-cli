@@ -31,14 +31,14 @@ const (
 // mappingTypes are in the order of the values of the form.
 var mappingTypes = []struct {
 	name  mappingType
-	label string
+	label string // in the list, which differs from that of the dialog
 	// The page ignores the end of a side with a single address.
 	localRange, globalRange bool
 }{
-	{oneToOne, "One-to-One", false, false},
-	{manyToOne, "Many-to-One", true, false},
-	{manyToMany, "Many-to-Many", true, true},
-	{oneToMany, "One-to-Many(Server)", false, true},
+	{oneToOne, "1-1", false, false},
+	{manyToOne, "M-1", true, false},
+	{manyToMany, "M-M", true, true},
+	{oneToMany, "1-M", false, true},
 }
 
 // addressMapping translates local addresses to global ones, for connections in

@@ -34,6 +34,9 @@ type Impact struct {
 	// or the network that leads to it, or by moving the router. Leave it nil if
 	// the change can be read back in the same session.
 	Reconnect *Reconnect `json:"reconnect,omitempty"`
+	// Settle is how long the router may take to show the change in the same
+	// session, or 0 for the usual time.
+	Settle time.Duration `json:"-"`
 	// Reverts means that the router undoes the change by itself unless it is
 	// confirmed, so a Lockout is only temporary. The writer must be a Confirmer.
 	Reverts bool `json:"reverts,omitempty"`

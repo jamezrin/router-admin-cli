@@ -136,6 +136,7 @@ type device struct {
 	fetch    fetchFunc
 	post     postFunc
 	session  session
+	recent   *recentPages // nil to always read pages again
 	profile  profile
 	firmware string
 }

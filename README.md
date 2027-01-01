@@ -387,7 +387,7 @@ addresses that only differ in the last number.
 
 | Command | Does |
 |---|---|
-| `wifi set <network>` | Changes the `--name`, `--key`, `--security`, `--hidden` or `--isolated` of a network |
+| `wifi set <network>` | Changes the `--name`, `--key`, `--security`, `--hidden` or `--isolated` of a network. MitraStar routers ignore this while it is off: add `--enable` |
 | `wifi enable <network>`, `wifi disable <network>` | Turns a network on or off |
 | `wifi key <network>` | Shows the key, with `--show` |
 | `wifi radio <band>` | Changes the `--channel`, `--width`, `--mode` or `--power` of a radio, or turns it on or off with `--enable` and `--disable` |

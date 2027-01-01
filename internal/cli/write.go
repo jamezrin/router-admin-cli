@@ -293,7 +293,7 @@ func (a *app) make(ctx context.Context, cmd *cobra.Command, w writeFlags, c rout
 	ctx, cancel := context.WithTimeout(cmd.Context(), a.timeout)
 	defer cancel()
 	back := c.Impact.Reconnect
-	if back != nil {
+	if back != nil || c.Impact.Settle > 0 {
 		fmt.Fprintln(msg, "Making the change and waiting for the router. This can take some minutes.")
 	}
 	err := c.Do(ctx)

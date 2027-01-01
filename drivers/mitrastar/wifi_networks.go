@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jamezrin/router-admin-cli/router"
 )
@@ -100,6 +101,7 @@ func (w networkEditor) Check(ctx context.Context, e router.Edit[router.WiFiNetwo
 }
 
 func (w networkEditor) Apply(ctx context.Context, e router.Edit[router.WiFiNetwork]) error {
+	w.recent = nil // see recentPages
 	n, form, err := w.prepare(ctx, e)
 	if err != nil {
 		return err
@@ -141,7 +143,31 @@ func (w networkEditor) prepare(ctx context.Context, e router.Edit[router.WiFiNet
 		return nil, nil, err
 	}
 	form, err := n.submit(*e.After)
-	return n, form, err
+	if err != nil {
+		return nil, nil, err
+	}
+	if !e.Before.Enabled && !e.After.Enabled || e.Before.Enabled && !e.After.Enabled && changesBesidesOff(*e.Before, *e.After) {
+		return nil, nil, errors.New("the router ignores changes to a network that is off: turn it on with the same change, or before it")
+	}
+	return n, form, nil
+}
+
+// wifiSettle is how long the router may take to show a change of the WiFi. It
+// restarts it, and its pages are slow meanwhile. Tests replace it.
+var wifiSettle = 3 * time.Minute
+
+// wifiCut warns of what any change of the WiFi causes.
+func wifiCut(b router.Band) string {
+	s := fmt.Sprintf("devices on the %s WiFi may lose their connection for a minute", b)
+	if b == router.Band5 {
+		s += ", and the whole router may stop for some minutes, also for devices on cable" // seen once
+	}
+	return s
+}
+
+func changesBesidesOff(b, a router.WiFiNetwork) bool {
+	b.Enabled = a.Enabled
+	return a != b
 }
 
 func findNetwork(id string) (band, int, bool) {
@@ -255,7 +281,7 @@ func (w networkEditor) Impact(ctx context.Context, e router.Edit[router.WiFiNetw
 	if err != nil {
 		return router.Impact{}, err
 	}
-	warnings := []string{fmt.Sprintf("devices on the %s WiFi may lose their connection for a minute", b.Band)}
+	warnings := []string{wifiCut(b.Band)}
 	joinAgain := b.Enabled && a.Enabled && credentialsDiffer(b, a)
 	switch {
 	case b.Enabled && !a.Enabled:
@@ -283,7 +309,7 @@ func (w networkEditor) Impact(ctx context.Context, e router.Edit[router.WiFiNetw
 	if err != nil {
 		return router.Impact{}, err
 	}
-	out := router.Impact{Warning: strings.Join(warnings, "; ")}
+	out := router.Impact{Warning: strings.Join(warnings, "; "), Settle: wifiSettle}
 	for _, s := range own {
 		here := s.Radio == b.Radio && s.SSID == b.SSID
 		if here && (joinAgain || !a.Enabled) || shared && s.Radio != b.Radio && s.SSID == b.SSID {

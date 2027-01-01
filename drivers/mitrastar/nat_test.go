@@ -14,9 +14,7 @@ import (
 	"github.com/jamezrin/router-admin-cli/router/drivertest"
 )
 
-// fakeNAT stores the NAT settings and address mappings like the router. No saved
-// page has a mapping, so the rows imitate those of the native port forwarding
-// table.
+// fakeNAT stores the NAT settings and address mappings like the router.
 type fakeNAT struct {
 	mappings       []string // cells from the set to the type
 	full, loopback bool
@@ -26,8 +24,8 @@ type fakeNAT struct {
 
 func newFakeNAT() *fakeNAT {
 	return &fakeNAT{
-		mappings: []string{"1|192.168.1.50|0.0.0.0|203.0.113.5|0.0.0.0|One-to-One",
-			"2|192.168.1.60|192.168.1.69|203.0.113.10|203.0.113.19|Many-to-Many"},
+		mappings: []string{"1|192.168.1.50||203.0.113.5||1-1",
+			"2|192.168.1.60|192.168.1.69|203.0.113.10|203.0.113.19|M-M"},
 		loopback: true,
 	}
 }
@@ -165,7 +163,7 @@ func TestMappings(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, got, []addressMapping{oneMapping, rangeMapping})
-	for _, page := range []string{"", strings.Replace(table, "Many-to-Many", "Server", 1), strings.Replace(table, "192.168.1.69", "-", 1)} {
+	for _, page := range []string{"", strings.Replace(table, "M-M", "Server", 1), strings.Replace(table, "192.168.1.69", "-", 1)} {
 		if got, err := read(page); err == nil {
 			t.Errorf("got %v for an unrecognised page, want an error", got)
 		}

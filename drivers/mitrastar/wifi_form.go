@@ -71,7 +71,7 @@ func (d device) networkPage(ctx context.Context, b band, index int) (*networkPag
 	if index > 0 {
 		name = fmt.Sprintf("%s_moreap_edit.cgi?EditSSIDIdx=%d", b.radio, index)
 	}
-	p, err := d.page(ctx, name)
+	p, err := d.recentPage(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -112,19 +112,21 @@ func (n *networkPage) readMain() {
 	if n.band.name == router.Band24 {
 		n.radioOn = p.checked("wlRadio")
 		n.form = url.Values{
-			"saveflag":   {"1"},
-			"APOn":       {bit(p.checked("APOn"))},
-			"wlRadio":    {bit(n.radioOn)},
-			"SSID_INDEX": {p.input("SSID_INDEX")},
-			"HideSSID":   {bit(n.Hidden)},
-			"WEP_Key1":   {p.input("WEP_Key1")},
-			"DefWEPKey":  {"1"},
-			"AutoWepKey": {bit(p.checked("Auto_Password"))},
+			"saveflag":               {"1"},
+			"APOn":                   {bit(p.checked("APOn"))},
+			"wlRadio":                {bit(n.radioOn)},
+			"SSID_INDEX":             {p.input("SSID_INDEX")},
+			"HideSSID":               {bit(n.Hidden)},
+			"WEP_Key1":               {p.input("WEP_Key1")},
+			"DefWEPKey":              {"1"},
+			"AutoWepKey":             {bit(p.checked("Auto_Password"))},
+			"Group_Key_Update_Timer": {p.input("Group_Key_Update_Timer")},
+		}
+		if n.jsVar("WPS_Enable") != "0" { // the page lacks them while WPS is off
+			n.form.Set("WPSConfStatus", p.input("WPSConfStatus"))
 			// The page sets it unless the encrypted key is the stored one,
 			// which cannot happen.
-			"WPSIsConfigured":        {"1"},
-			"WPSConfStatus":          {p.input("WPSConfStatus")},
-			"Group_Key_Update_Timer": {p.input("Group_Key_Update_Timer")},
+			n.form.Set("WPSIsConfigured", "1")
 		}
 		n.Enabled = n.radioOn && p.checked("APOn")
 	} else {

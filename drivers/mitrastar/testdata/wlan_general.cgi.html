@@ -16,7 +16,7 @@ var PossibleChannels='1,2,3,4,5,6,7,8,9,10,11,12,13';
 <INPUT TYPE="HIDDEN" NAME="saveflag" value="0">
 <input type="hidden" name="HtExtcha" value="0">
 <input type="hidden" name="CountryRegion" value="1">
-<INPUT type="HIDDEN" NAME="WPSConfStatus" value="2">
+{{if .WPS}}<INPUT type="HIDDEN" NAME="WPSConfStatus" value="2">{{end}}
 {{- end}}
 {{range $i, $n := (index .Radios 0).Networks}}<INPUT TYPE="HIDDEN" NAME="SSID_{{$i}}" value="{{html $n.SSID}}">
 {{end}}{{range $i, $n := (index .Radios 1).Networks}}<INPUT TYPE="HIDDEN" NAME="BAND5_SSID_{{$i}}" value="{{html $n.SSID}}">

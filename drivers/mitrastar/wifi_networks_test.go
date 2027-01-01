@@ -76,8 +76,8 @@ var networkEdits = map[string]struct {
 		`wlan5_general.cgi BeaconType=WPA2/WPA3&Channel=0&EnableHideSsid=0&EnableSDfs=&EnableScs=&EnblAutoGenerateKeyPassphrase=0&Group_Key_Update_Timer=3600&PreSharedKey=correct horse battery&SSID=HomeNet5&SSID_INDEX=0&WPSActiveFlag=&WlEnbl=1&WpaAuthMode=WPA2/WPA3&WpaEncryMode=&sysSubmit=Apply&wlRadio=1`,
 	},
 	"5GHz guest": {
-		replaceNetwork(guest5, func(n *router.WiFiNetwork) { n.Enabled, n.Hidden = false, true }),
-		`wlan5_moreAP.cgi BeaconType=11i&CurSSIDIdx=1&CurSecurityMode=3&EnableHideSsid=1&EnblAutoGenerateKeyPassphrase=0&EncrypTypeMode=AESEncryption&Group_Key_Update_Timer=3600&IsDelSSID=0&Isolation=0&MaxAssoc=64&MbssMaxNum=4&PreSharedKey=guests & friends 100%&SSID=Guest1&WEP_Key1=&WlEnable=0&WpaAuthMode=psk2&WpaEncryMode=AESEncryption&saveflag=1`,
+		replaceNetwork(guest5, func(n *router.WiFiNetwork) { n.Hidden = true }),
+		`wlan5_moreAP.cgi BeaconType=11i&CurSSIDIdx=1&CurSecurityMode=3&EnableHideSsid=1&EnblAutoGenerateKeyPassphrase=0&EncrypTypeMode=AESEncryption&Group_Key_Update_Timer=3600&IsDelSSID=0&Isolation=0&MaxAssoc=64&MbssMaxNum=4&PreSharedKey=guests & friends 100%&SSID=Guest1&WEP_Key1=&WlEnable=1&WpaAuthMode=psk2&WpaEncryMode=AESEncryption&saveflag=1`,
 	},
 	// The stored key goes along, as the page does.
 	"5GHz guest open": {
@@ -107,7 +107,7 @@ func TestUnknownNetworkSettingsAreKept(t *testing.T) {
 	r := openWiFi(t, f)
 	ed := untested[router.Editor[router.WiFiNetwork]](t)(router.Editable(r.WiFi.Networks))
 	for _, n := range []router.WiFiNetwork{home24, guest24} {
-		if err := router.Save(t.Context(), ed, replaceNetwork(n, func(n *router.WiFiNetwork) { n.Hidden = true })); err != nil {
+		if err := router.Save(t.Context(), ed, replaceNetwork(n, func(n *router.WiFiNetwork) { n.Hidden, n.Enabled = true, true })); err != nil {
 			t.Error(err)
 		}
 	}
@@ -170,6 +170,8 @@ func TestNetworksThatCannotBeWrittenBack(t *testing.T) {
 		"radius":           {func(f *fakeWiFi) { f.Radios[0].Networks[0].Mode = "WPA2" }, 0, func(n *router.WiFiNetwork) { n.Hidden = true }, "cannot be written back"},
 		"wep":              {func(f *fakeWiFi) { f.Radios[0].Networks[1].Mode = "WEP-64Bits" }, 1, func(n *router.WiFiNetwork) { n.Hidden = true }, "cannot be written back"},
 		"radio off":        {func(f *fakeWiFi) { f.Radios[0].On = false }, 1, func(n *router.WiFiNetwork) { n.Enabled = true }, "radio is off"},
+		"stays off":        {func(*fakeWiFi) {}, 1, func(n *router.WiFiNetwork) { n.SSID = "x" }, "that is off"},
+		"goes off":         {func(*fakeWiFi) {}, 4, func(n *router.WiFiNetwork) { n.Enabled, n.SSID = false, "x" }, "that is off"},
 		"shared 5GHz name": {func(f *fakeWiFi) { f.Unique = true }, 3, func(n *router.WiFiNetwork) { n.SSID = "x" }, "unique-ssid"},
 	} {
 		f := newFakeWiFi()
@@ -222,6 +224,7 @@ func TestNetworkImpact(t *testing.T) {
 	}
 
 	f.Unique, f.Radios[0].WPS = true, false
+	r = openWiFi(t, f) // the first one remembers the page
 	if got := impact(t, r.WiFi.Networks, rename); !strings.Contains(got.Warning, "5GHz network probably changes too") || !strings.Contains(got.Warning, "turns WPS on") {
 		t.Errorf("shared settings: got %+v", got)
 	}

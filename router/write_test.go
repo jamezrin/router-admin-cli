@@ -97,6 +97,7 @@ func TestSaveWithImpact(t *testing.T) {
 		"only a warning":       {box{impact: Impact{Warning: "phone is cut", Lockout: true}}, nil, 0, 0, 0},
 		"answer lost":          {box{mute: true}, nil, 0, 0, 0},
 		"answer lost, ignored": {box{mute: true, ignore: true}, ErrInterrupted, 0, 7 * time.Second, 7 * time.Second},
+		"slow, ignored":        {box{impact: Impact{Settle: time.Minute}, ignore: true}, ErrUnverified, 0, time.Minute, 65 * time.Second},
 		"restarts":             {box{impact: again, down: time.Minute, mute: true}, nil, 1, time.Minute, 70 * time.Second},
 		"moves":                {box{impact: moved, down: time.Minute}, nil, 1, time.Minute, 70 * time.Second},
 		"ignored":              {box{impact: again, down: time.Minute, ignore: true}, ErrUnverified, 1, 2 * time.Minute, 4 * time.Minute},
